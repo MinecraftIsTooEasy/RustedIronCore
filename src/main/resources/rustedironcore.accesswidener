@@ -14,6 +14,8 @@ accessible field net/minecraft/ContainerWorkbench z I
 
 accessible method net/minecraft/CraftingManager addRecipe (Lnet/minecraft/ItemStack;Z[Ljava/lang/Object;)Lnet/minecraft/ShapedRecipes;
 accessible method net/minecraft/CraftingManager addShapelessRecipe (Lnet/minecraft/ItemStack;Z[Ljava/lang/Object;)Lnet/minecraft/ShapelessRecipes;
+accessible class net/minecraft/RecipeSorter
+accessible method net/minecraft/RecipeSorter <init> (Lnet/minecraft/CraftingManager;)V
 
 accessible field net/minecraft/EntityVillager villagerStockList Ljava/util/Map;
 accessible method net/minecraft/EntityVillager adjustProbability (F)F

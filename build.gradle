@@ -126,6 +126,14 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
+// tasks.register('testBootstrapEventBus', JavaExec) {
+//     dependsOn testClasses
+//     classpath = sourceSets.test.runtimeClasspath
+//     mainClass = 'moddedmite.rustedironcore.internal.event.BootstrapEventBusTest'
+// }
+//
+// check.dependsOn testBootstrapEventBus
+
 jar {
     inputs.property "archivesName", project.base.archivesName
 

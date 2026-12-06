@@ -1,14 +1,14 @@
 package moddedmite.rustedironcore.internal;
 
 import huix.glacier.api.entrypoint.IGameRegistry;
-import moddedmite.rustedironcore.api.RicRegistry;
 import moddedmite.rustedironcore.internal.config.RICConfig;
+import moddedmite.rustedironcore.internal.event.BootstrapEventBus;
+import moddedmite.rustedironcore.internal.event.BootstrapEvents;
+import moddedmite.rustedironcore.internal.event.BootstrapStats;
 import moddedmite.rustedironcore.mixin.block.entity.ITileEntityMixin;
 import net.minecraft.*;
 import net.xiaoyu233.fml.FishModLoader;
-import net.xiaoyu233.fml.reload.event.EntityRegisterEvent;
 import net.xiaoyu233.fml.reload.event.MITEEvents;
-import net.xiaoyu233.fml.reload.event.TileEntityRegisterEvent;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -58,20 +58,11 @@ public class Bootstrap {
     }
 
     public static void applyPatch() {
-        RicRegistry ricRegistry = RicRegistry.getInstance();
+        if (MITEEvents.MITE_EVENT_BUS instanceof BootstrapEventBus eventBus) {
+            eventBus.completeBootstrap();
+        }
+        BootstrapEvents.complete();
 
-        MITEEvents.MITE_EVENT_BUS.post(new EntityRegisterEvent(
-                (clazz, namespace, name, id) -> ricRegistry.registerEntity(clazz, new ResourceLocation(namespace, name), id),
-                (clazz, namespace, name, id, color1, color2) -> {
-                    ricRegistry.registerEntity(clazz, new ResourceLocation(namespace, name), id);
-                    ricRegistry.registerEntityEgg(clazz, color1, color2);
-                }
-        ));
-
-        MITEEvents.MITE_EVENT_BUS.post(new TileEntityRegisterEvent(
-                ITileEntityMixin::invokeAddMapping
-        ));
-
-        StatList.initCraftableStats();
+        BootstrapStats.refresh();
     }
 }

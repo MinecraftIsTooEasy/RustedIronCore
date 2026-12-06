@@ -33,4 +33,11 @@ public class EventHandler<T> extends AbstractHandler<Consumer<T>> {
         this.listeners.forEach(x -> x.accept(t));
         this.post.forEach(x -> x.accept(t));
     }
+
+    protected List<Consumer<T>> orderedListeners() {
+        List<Consumer<T>> ordered = new ArrayList<>(this.pre);
+        ordered.addAll(this.listeners);
+        ordered.addAll(this.post);
+        return ordered;
+    }
 }

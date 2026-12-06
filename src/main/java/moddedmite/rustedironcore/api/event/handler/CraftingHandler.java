@@ -2,14 +2,32 @@ package moddedmite.rustedironcore.api.event.handler;
 
 import moddedmite.rustedironcore.api.event.EventHandler;
 import moddedmite.rustedironcore.api.event.events.CraftingRecipeRegisterEvent;
+import moddedmite.rustedironcore.internal.event.BootstrapEventBus;
+import moddedmite.rustedironcore.internal.event.BootstrapEvents;
+import moddedmite.rustedironcore.internal.event.BootstrapRecipes;
+import moddedmite.rustedironcore.internal.event.BootstrapRegistration;
+import moddedmite.rustedironcore.internal.event.RegistrationPhase;
 import moddedmite.rustedironcore.internal.unsafe.CraftingResultAccess;
 import net.minecraft.*;
+import net.xiaoyu233.fml.reload.event.MITEEvents;
 
 import java.util.HashMap;
 import java.util.Map;
 
 public class CraftingHandler extends EventHandler<CraftingRecipeRegisterEvent> {
     private final Map<Item, Material> RepairArmorMap = new HashMap<>();
+
+    @Override
+    public void publish(CraftingRecipeRegisterEvent event) {
+        if (MITEEvents.MITE_EVENT_BUS instanceof BootstrapEventBus bus && bus.isCollectingRegistrations()) {
+            CraftingManager manager = BootstrapEvents.owner(CraftingManager.class);
+            bus.capture(new BootstrapRegistration<>(RegistrationPhase.RIC_RECIPES, event,
+                    () -> new CraftingRecipeRegisterEvent(manager.getRecipeList()), this::orderedListeners,
+                    (replay, pending) -> BootstrapRecipes.dispatchRicRecipes(manager, replay, pending),
+                    replay -> BootstrapRecipes.applyRicRecipes(manager, replay), () -> {}));
+        }
+        super.publish(event);
+    }
 
     public void registerArmorRepairRecipe(Item repairItem, Material materialForArmor) {
         this.RepairArmorMap.put(repairItem, materialForArmor);

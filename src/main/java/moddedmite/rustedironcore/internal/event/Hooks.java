@@ -20,7 +20,6 @@ public class Hooks {
     }
 
     public static void postEntrypoints(EnvType type) {
-        if (!Bootstrap.preloadGameObjects()) return;
         Bootstrap.applyPatch();
     }
 

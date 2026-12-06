@@ -6,9 +6,11 @@ import moddedmite.rustedironcore.api.event.Handlers;
 import moddedmite.rustedironcore.api.event.events.CraftingRecipeRegisterEvent;
 import moddedmite.rustedironcore.api.util.Platform;
 import moddedmite.rustedironcore.internal.Bootstrap;
+import moddedmite.rustedironcore.internal.event.BootstrapEvents;
 import moddedmite.rustedironcore.internal.event.Hooks;
 import moddedmite.rustedironcore.internal.unsafe.CraftingResultAccess;
 import net.minecraft.*;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -30,6 +32,12 @@ public abstract class CraftingManagerMixin {
 
     @Shadow
     private List recipes;
+
+    @WrapOperation(method = "<init>", at = @At(value = "FIELD", target = "Lnet/minecraft/CraftingManager;recipes:Ljava/util/List;", opcode = Opcodes.PUTFIELD))
+    private void beginRegistration(CraftingManager manager, List<?> recipes, Operation<Void> original) {
+        original.call(manager, recipes);
+        BootstrapEvents.enter(manager);
+    }
 
     @WrapOperation(method = "<init>", at = @At(value = "INVOKE", target = "Ljava/util/Collections;sort(Ljava/util/List;Ljava/util/Comparator;)V"))
     private <T> void postRecipes(List<T> list, Comparator<? super T> c, Operation<Void> original) {
