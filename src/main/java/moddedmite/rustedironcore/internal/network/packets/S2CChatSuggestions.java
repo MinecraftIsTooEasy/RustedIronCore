@@ -114,7 +114,8 @@ public class S2CChatSuggestions implements Packet {
     @Override
     public void apply(EntityPlayer entityPlayer) {
         Minecraft minecraft = Minecraft.getMinecraft();
-        if (minecraft.currentScreen instanceof GuiChat chat) {
+        GuiChat chat = minecraft.getOpenChatGui();
+        if (chat != null) {
             ((ChatCommandSuggestionsAccess) chat).ric$receiveCommandSuggestions(
                     this.requestId, this.input, this.cursor, this.result);
         }

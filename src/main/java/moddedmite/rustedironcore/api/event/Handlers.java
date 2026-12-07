@@ -7,6 +7,9 @@ import net.fabricmc.api.Environment;
 import net.minecraft.*;
 
 public class Handlers {
+
+    /** Soil, tilling, growth capabilities and composable crop-growth modifiers. */
+    public static final PlantHandler Plant = new PlantHandler();
     /**
      * Register valid block base and item activators
      */

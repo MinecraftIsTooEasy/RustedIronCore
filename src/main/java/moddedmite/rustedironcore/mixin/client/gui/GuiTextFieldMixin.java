@@ -2,6 +2,7 @@ package moddedmite.rustedironcore.mixin.client.gui;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import moddedmite.rustedironcore.internal.client.chat.ChatClickEventContext;
 import moddedmite.rustedironcore.internal.client.chat.ChatCommandSuggestionsAccess;
 import moddedmite.rustedironcore.internal.client.chat.ChatInputTextFormatter;
 import net.minecraft.FontRenderer;
@@ -18,8 +19,9 @@ public abstract class GuiTextFieldMixin {
     private int renderCommandInputPrefix(FontRenderer renderer, String text, int x, int y, int color, Operation<Integer> original) {
         GuiTextField input = (GuiTextField) (Object) this;
         Minecraft minecraft = Minecraft.getMinecraft();
-        if (!(minecraft.currentScreen instanceof GuiChat chat)
-                || !(chat instanceof ChatCommandSuggestionsAccess suggestions)) {
+        GuiChat chat = minecraft.getOpenChatGui();
+        if (!(chat instanceof ChatCommandSuggestionsAccess suggestions)
+                || !(chat instanceof ChatClickEventContext context) || context.ric$getInputField() != input) {
             return original.call(renderer, text, x, y, color);
         }
 
@@ -47,8 +49,9 @@ public abstract class GuiTextFieldMixin {
     private int renderCommandInputSuffix(FontRenderer renderer, String text, int x, int y, int color, Operation<Integer> original) {
         GuiTextField input = (GuiTextField) (Object) this;
         Minecraft minecraft = Minecraft.getMinecraft();
-        if (!(minecraft.currentScreen instanceof GuiChat chat)
-                || !(chat instanceof ChatCommandSuggestionsAccess suggestions)) {
+        GuiChat chat = minecraft.getOpenChatGui();
+        if (!(chat instanceof ChatCommandSuggestionsAccess suggestions)
+                || !(chat instanceof ChatClickEventContext context) || context.ric$getInputField() != input) {
             return original.call(renderer, text, x, y, color);
         }
 
