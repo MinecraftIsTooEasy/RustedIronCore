@@ -1,6 +1,7 @@
 package moddedmite.rustedironcore.internal.advancement;
 
 import moddedmite.rustedironcore.api.util.LogUtil;
+import moddedmite.rustedironcore.internal.command.FunctionCommandSource;
 import net.minecraft.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 
@@ -35,9 +36,11 @@ public class AdvancementFunctions {
     private static void validate(String id, Set<String> visiting) {
         List<String> commands = FUNCTIONS.get(id);
         if (commands == null) throw new IllegalArgumentException("Missing advancement function: " + id);
-        if (visiting.size() >= 256 || !visiting.add(id)) throw new IllegalArgumentException("Cyclic advancement function: " + id);
+        if (visiting.size() >= 256 || !visiting.add(id))
+            throw new IllegalArgumentException("Cyclic advancement function: " + id);
         for (String command : commands) {
-            if (command.startsWith("/") || command.startsWith("$")) throw new IllegalArgumentException("Unsupported function command: " + command);
+            if (command.startsWith("/") || command.startsWith("$"))
+                throw new IllegalArgumentException("Unsupported function command: " + command);
             String[] parts = command.split("\\s+", 2);
             if (parts[0].equals("function")) {
                 if (parts.length != 2) throw new IllegalArgumentException("Missing function identifier");
@@ -45,23 +48,30 @@ public class AdvancementFunctions {
             } else {
                 MinecraftServer server = MinecraftServer.getServer();
                 String name = parts[0];
-                if (server != null && !server.getCommandManager().getCommands().containsKey(name)) throw new IllegalArgumentException("Unknown native function command: " + name);
+                if (server != null && !server.getCommandManager().getCommands().containsKey(name))
+                    throw new IllegalArgumentException("Unknown native function command: " + name);
             }
         }
         visiting.remove(id);
     }
 
     public static void run(String id, ServerPlayer player) {
+        run(id, new AdvancementFunctionSource(player));
+    }
+
+    public static void run(String id, FunctionCommandSource source) {
         boolean root = BUDGET.get() == null;
         if (root) BUDGET.set(new int[]{65536});
         try {
-            run(AdvancementJson.id(id).toString(), new AdvancementFunctionSource(player), BUDGET.get());
+            String name = AdvancementJson.id(id).toString();
+            if (!FUNCTIONS.containsKey(name)) throw new IllegalArgumentException("Missing function: " + name);
+            run(name, source, BUDGET.get());
         } finally {
             if (root) BUDGET.remove();
         }
     }
 
-    private static void run(String id, AdvancementFunctionSource source, int[] remaining) {
+    private static void run(String id, FunctionCommandSource source, int[] remaining) {
         for (String command : FUNCTIONS.get(id)) {
             if (--remaining[0] < 0) {
                 LogUtil.getLogger().warn("Advancement function {} exceeded 65536 commands", id);
@@ -69,7 +79,8 @@ public class AdvancementFunctions {
             }
             String[] parts = command.split("\\s+", 2);
             if (parts[0].equals("function")) run(AdvancementJson.id(parts[1]).toString(), source, remaining);
-            else MinecraftServer.getServer().getCommandManager().executeCommand(source, source.resolveSelf(command), false);
+            else
+                MinecraftServer.getServer().getCommandManager().executeCommand(source, source.resolveSelf(command), false);
         }
     }
 }

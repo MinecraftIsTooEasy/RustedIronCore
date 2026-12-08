@@ -18,9 +18,12 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.DoubleSupplier;
+
 import org.apache.logging.log4j.Logger;
 
-/** Plays an explicitly requested OGG resource through the normal client volume/mute/source lifecycle. */
+/**
+ * Plays an explicitly requested OGG resource through the normal client volume/mute/source lifecycle.
+ */
 @Environment(EnvType.CLIENT)
 public final class ResourceSoundPlayer {
 
@@ -29,7 +32,9 @@ public final class ResourceSoundPlayer {
     private static final Logger LOGGER = LogUtil.getLogger();
     private static boolean eventsLoaded;
 
-    /** Plays a sounds.json event, including the selected packs' append/replace mappings. */
+    /**
+     * Plays a sounds.json event, including the selected packs' append/replace mappings.
+     */
     public static void playEvent(ResourceLocation event, float volume, float pitch) {
         JsonSoundEvents.Selection selected = selectEvent(event);
         if (selected == null) return;
@@ -61,7 +66,8 @@ public final class ResourceSoundPlayer {
                 }
             } catch (Exception failure) {
                 // The legacy ResourceManager interface omits its implementation's IOException declaration.
-                if (!(failure instanceof IOException)) LOGGER.warn("Failed to enumerate {}/sounds.json", namespace, failure);
+                if (!(failure instanceof IOException))
+                    LOGGER.warn("Failed to enumerate {}/sounds.json", namespace, failure);
             }
         }
         eventsLoaded = true;
@@ -73,7 +79,19 @@ public final class ResourceSoundPlayer {
         }
     }
 
-    /** Resolve an original OGG for either sound effects or the music source. */
+    /**
+     * Returns the actual source, or null when unavailable, muted or still initializing.
+     */
+    public static ResourceSoundInstance playInstance(ResourceLocation file, float x, float y, float z,
+                                                     float volume, float pitch, boolean relative) {
+        SoundPoolEntry entry = resolve(file);
+        return entry == null ? null : ((ResourceSoundAccess) Minecraft.getMinecraft().sndManager)
+                .ric$playInstance(entry, x, y, z, volume, pitch, relative);
+    }
+
+    /**
+     * Resolve an original OGG for either sound effects or the music source.
+     */
     public static SoundPoolEntry resolve(ResourceLocation file) {
         return resolve(Minecraft.getMinecraft().getResourceManager(), file);
     }
@@ -106,7 +124,9 @@ public final class ResourceSoundPlayer {
         return resolve(new ResourceLocation(token.substring("ric.resource:".length()), false));
     }
 
-    /** The cached resource URLs belong to the pack stack from the last reload. */
+    /**
+     * The cached resource URLs belong to the pack stack from the last reload.
+     */
     public static void clearCache() {
         ENTRIES.clear();
         EVENTS.clear();

@@ -19,7 +19,7 @@ public class TextLineSplitter {
         int width = 0;
         String formatting = "";
         int formattingWidth = this.widthProvider.applyAsInt(formatting);
-        for (int index = 0; index < text.length();) {
+        for (int index = 0; index < text.length(); ) {
             if (text.charAt(index) == LegacyTextFormatting.CODE && index + 1 < text.length()) {
                 int length = LegacyTextFormatting.isRgbCodeAt(text, index) ? 14 : 2;
                 formatting = LegacyTextFormatting.activeFormatting(formatting + text.substring(index, index + length));
@@ -33,6 +33,32 @@ public class TextLineSplitter {
             }
         }
         return width;
+    }
+
+    /**
+     * The first character whose advance crosses the pixel limit, as in StringSplitter.
+     */
+    public int characterIndexAtWidth(String text, int maxWidth) {
+        int width = 0;
+        int characterIndex = 0;
+        String formatting = "";
+        int formattingWidth = this.widthProvider.applyAsInt(formatting);
+        for (int index = 0; index < text.length(); ) {
+            if (text.charAt(index) == LegacyTextFormatting.CODE && index + 1 < text.length()) {
+                int length = LegacyTextFormatting.isRgbCodeAt(text, index) ? 14 : 2;
+                formatting = LegacyTextFormatting.activeFormatting(formatting + text.substring(index, index + length));
+                formattingWidth = this.widthProvider.applyAsInt(formatting);
+                index += length;
+                continue;
+            }
+            int codePoint = text.codePointAt(index);
+            width += this.widthProvider.applyAsInt(formatting + new String(Character.toChars(codePoint))) - formattingWidth;
+            if (width > maxWidth) return characterIndex;
+            int count = Character.charCount(codePoint);
+            index += count;
+            characterIndex += count;
+        }
+        return characterIndex;
     }
 
     public List<String> splitLines(TextComponent component, int maxWidth) {

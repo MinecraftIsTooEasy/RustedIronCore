@@ -14,7 +14,8 @@ public final class ChatHoverTooltipRenderer extends Gui {
     private static final int BORDER_COLOR_BOTTOM = 1344798847;
     private static final ChatHoverTooltipRenderer INSTANCE = new ChatHoverTooltipRenderer();
 
-    private ChatHoverTooltipRenderer() {}
+    private ChatHoverTooltipRenderer() {
+    }
 
     public static void render(FontRenderer fontRenderer, TextComponent text, int mouseX, int mouseY, int screenWidth, int screenHeight) {
         List<String> lines = new TextLineSplitter(fontRenderer::getStringWidth)
@@ -36,6 +37,7 @@ public final class ChatHoverTooltipRenderer extends Gui {
         int height = lines.size() * 10 - (lines.size() == 1 ? 2 : 0);
         int x = mouseX + 12;
         int y = mouseY - 12;
+        // Minecraft 1.21.1 DefaultTooltipPositioner.
         if (x + width > screenWidth) {
             x = Math.max(x - 24 - width, 4);
         }

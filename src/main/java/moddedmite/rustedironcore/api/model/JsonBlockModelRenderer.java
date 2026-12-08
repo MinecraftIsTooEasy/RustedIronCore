@@ -1,7 +1,11 @@
 package moddedmite.rustedironcore.api.model;
 
+import moddedmite.rustedironcore.internal.client.render.GlintPipeline;
+
 import huix.glacier.util.Identifier;
 import moddedmite.rustedironcore.mixin.accessor.RenderBlocksAccessor;
+import moddedmite.rustedironcore.mixin.accessor.OpenGlHelperAccessor;
+import moddedmite.rustedironcore.internal.client.texture.TextureSamplingState;
 import net.minecraft.Block;
 import net.minecraft.EntityLivingBase;
 import net.minecraft.Icon;
@@ -16,6 +20,7 @@ import net.minecraft.TextureMap;
 import net.minecraft.TextureObject;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL14;
 
 import java.util.Locale;
 
@@ -27,7 +32,13 @@ public final class JsonBlockModelRenderer {
     private static final double EPSILON = 1.0E-5D;
 
     public static void renderBlock(JsonBlockModel model, JsonBlockState.Variant variant, RenderBlocks renderBlocks, Block block, int x, int y, int z, int metadata, float red, float green, float blue) {
-        Tessellator tessellator = Tessellator.instance;
+        renderBlock(Tessellator.instance, model, variant, renderBlocks, block, x, y, z, metadata, red, green, blue);
+    }
+
+    /**
+     * Emits into the caller's buffer; chunk compilation does not touch the shared terrain batch.
+     */
+    public static void renderBlock(Tessellator tessellator, JsonBlockModel model, JsonBlockState.Variant variant, RenderBlocks renderBlocks, Block block, int x, int y, int z, int metadata, float red, float green, float blue) {
         WorldLightSampler lightSampler = new WorldLightSampler(renderBlocks.blockAccess, block, x, y, z);
         for (JsonModelElement element : model.getElements()) {
             renderElement(tessellator, model, variant, renderBlocks, block, null, element, x, y, z, metadata, lightSampler, red, green, blue, BLOCK_TEXTURE_MAP, false, true);
@@ -44,14 +55,19 @@ public final class JsonBlockModelRenderer {
 
     public static boolean renderBlockAsItem(JsonBlockModel model, JsonBlockState.Variant variant, Block block, ItemStack stack, float brightness, JsonModelDisplayContext context) {
         GL11.glPushMatrix();
-        JsonModelTransforms.apply(model, context);
-        GL11.glTranslatef(-0.5F, -0.5F, -0.5F);
-        renderBlockAsItemGeometry(model, variant, block, stack, brightness);
-        GL11.glPopMatrix();
+        try {
+            JsonModelTransforms.apply(model, context);
+            GL11.glTranslatef(-0.5F, -0.5F, -0.5F);
+            renderBlockAsItemGeometry(model, variant, block, stack, brightness);
+        } finally {
+            GL11.glPopMatrix();
+        }
         return true;
     }
 
-    /** Draws block-model vertices in the current matrix without applying the model's item display transform. */
+    /**
+     * Draws block-model vertices in the current matrix without applying the model's item display transform.
+     */
     public static void renderBlockAsItemGeometry(JsonBlockModel model, JsonBlockState.Variant variant,
                                                  Block block, int metadata, float brightness) {
         renderBlockAsItemGeometry(model, variant, block, new ItemStack(block, 1, metadata), brightness);
@@ -59,12 +75,19 @@ public final class JsonBlockModelRenderer {
 
     public static void renderBlockAsItemGeometry(JsonBlockModel model, JsonBlockState.Variant variant,
                                                  Block block, ItemStack stack, float brightness) {
-        Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.locationBlocksTexture);
         Tessellator tessellator = Tessellator.instance;
-        for (JsonModelElement element : model.getElements()) {
-            renderElement(tessellator, model, variant, null, block, null, element,
-                    0.0F, 0.0F, 0.0F, stack.getItemSubtype(), null,
-                    brightness, brightness, brightness, BLOCK_TEXTURE_MAP, true, false, stack);
+        if (tessellator.isDrawing) throw new IllegalStateException("Block item rendering requires an idle Tessellator");
+        Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.locationBlocksTexture);
+        beginModelRenderState(model, block.getRenderBlockPass() == 1 ? JsonModelRenderType.TRANSLUCENT : JsonModelRenderType.CUTOUT);
+        try {
+            for (JsonModelElement element : model.getElements()) {
+                renderElement(tessellator, model, variant, null, block, null, element,
+                        0.0F, 0.0F, 0.0F, stack.getItemSubtype(), null,
+                        brightness, brightness, brightness, BLOCK_TEXTURE_MAP, true, false, stack);
+            }
+            renderGlint(stack, () -> renderBlockAsItemGeometry(model, variant, block, stack, brightness));
+        } finally {
+            endModelRenderState();
         }
     }
 
@@ -84,7 +107,7 @@ public final class JsonBlockModelRenderer {
 
     public static void renderBuiltInEntityIntoGui(JsonBlockModel model, ItemStack stack, int x, int y, float zLevel, BuiltInEntityRenderer renderer) {
         GL11.glPushMatrix();
-        beginGuiRenderState();
+        beginGuiRenderState(model);
         try {
             GL11.glTranslatef(x + 8.0F, y + 8.0F, zLevel);
             GL11.glScalef(16.0F, -16.0F, 16.0F);
@@ -124,43 +147,51 @@ public final class JsonBlockModelRenderer {
 
     public static boolean renderItem(JsonBlockModel model, ItemStack stack, Icon fallbackIcon, JsonModelDisplayContext context) {
         GL11.glPushMatrix();
-        JsonModelTransforms.apply(model, context);
-        if (model.isGeneratedItem()) {
-            renderGeneratedItemLayers(model, stack, fallbackIcon, 0.0625F);
-            GL11.glPopMatrix();
+        beginModelRenderState(model);
+        try {
+            JsonModelTransforms.apply(model, context);
+            Runnable geometry = () -> renderItemGeometry(model, stack, fallbackIcon);
+            geometry.run();
+            renderGlint(stack, geometry);
             return true;
+        } finally {
+            endModelRenderState();
+            GL11.glPopMatrix();
         }
-        GL11.glTranslatef(-0.5F, -0.5F, -0.5F);
-
-        for (JsonModelElement element : model.getElements()) {
-            renderItemElementGeometry(model, element, stack);
-        }
-
-        GL11.glPopMatrix();
-        return true;
     }
 
     public static boolean renderItemIntoGui(JsonBlockModel model, ItemStack stack, int x, int y, float zLevel) {
         GL11.glPushMatrix();
-        beginGuiRenderState();
+        beginGuiRenderState(model);
         try {
             GL11.glTranslatef(x + 8.0F, y + 8.0F, zLevel);
             GL11.glScalef(16.0F, -16.0F, 16.0F);
             JsonModelTransforms.apply(model, JsonModelDisplayContext.GUI);
-            if (model.isGeneratedItem()) {
-                renderGeneratedItemLayers(model, stack, stack.getIconIndex(), 0.0625F);
-                return true;
-            }
-            GL11.glTranslatef(-0.5F, -0.5F, -0.5F);
-
-            for (JsonModelElement element : model.getElements()) {
-                renderItemElementGeometry(model, element, stack);
-            }
+            Runnable geometry = () -> renderItemGeometry(model, stack, stack.getIconIndex());
+            geometry.run();
+            renderGlint(stack, geometry);
             return true;
         } finally {
             endGuiRenderState();
             GL11.glPopMatrix();
         }
+    }
+
+    private static void renderItemGeometry(JsonBlockModel model, ItemStack stack, Icon fallbackIcon) {
+        GL11.glPushMatrix();
+        try {
+            if (model.isGeneratedItem()) renderGeneratedItemLayers(model, stack, fallbackIcon, 0.0625F);
+            else {
+                GL11.glTranslatef(-0.5F, -0.5F, -0.5F);
+                for (JsonModelElement element : model.getElements()) renderItemElementGeometry(model, element, stack);
+            }
+        } finally {
+            GL11.glPopMatrix();
+        }
+    }
+
+    private static void renderGlint(ItemStack stack, Runnable geometry) {
+        if (stack.hasEffect() && !GlintPipeline.isRendering()) GlintPipeline.render(false, geometry);
     }
 
     private static void renderGeneratedItemLayers(JsonBlockModel model, ItemStack stack, Icon fallbackIcon, float thickness) {
@@ -218,19 +249,14 @@ public final class JsonBlockModelRenderer {
     public static boolean renderBlockAsItemInGui(JsonBlockModel model, JsonBlockState.Variant variant, Block block, ItemStack stack, int x, int y, float zLevel) {
         Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.locationBlocksTexture);
         GL11.glPushMatrix();
-        beginGuiRenderState();
+        beginGuiRenderState(model, block.getRenderBlockPass() == 1 ? JsonModelRenderType.TRANSLUCENT : JsonModelRenderType.CUTOUT);
         try {
             GL11.glTranslatef(x + 8.0F, y + 8.0F, zLevel);
             GL11.glScalef(16.0F, -16.0F, 16.0F);
             JsonModelTransforms.apply(model, JsonModelDisplayContext.GUI);
             GL11.glTranslatef(-0.5F, -0.5F, -0.5F);
 
-            Tessellator tessellator = Tessellator.instance;
-            for (JsonModelElement element : model.getElements()) {
-                renderElement(tessellator, model, variant, null, block, null, element,
-                        0.0F, 0.0F, 0.0F, stack.getItemSubtype(), null,
-                        1.0F, 1.0F, 1.0F, BLOCK_TEXTURE_MAP, true, false, stack);
-            }
+            renderBlockAsItemGeometry(model, variant, block, stack, 1);
             return true;
         } finally {
             endGuiRenderState();
@@ -238,45 +264,107 @@ public final class JsonBlockModelRenderer {
         }
     }
 
-    private static void beginGuiRenderState() {
+    private static void beginGuiRenderState(JsonBlockModel model) {
+        beginGuiRenderState(model, null);
+    }
+
+    private static void beginGuiRenderState(JsonBlockModel model, JsonModelRenderType fallback) {
         // GUI JSON models must not depend on whichever world or GUI renderer
         // happened to configure LIGHT0/LIGHT1 first. Preserve every state that
         // standard item lighting changes, then establish the vanilla GUI lights.
-        GL11.glPushAttrib(GL11.GL_LIGHTING_BIT | GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT);
-        RenderHelper.enableGUIStandardItemLighting();
+        GL11.glPushAttrib(GL11.GL_LIGHTING_BIT | GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_COLOR_BUFFER_BIT);
+        applyModelRenderType(model, fallback);
+        // Match 1.21.1 Lighting.setupForFlatItems/setupFor3DItems. The modern
+        // diffuse vectors are the same as MITE's standard item light vectors.
+        GL11.glPushMatrix();
+        try {
+            if (model.getGuiLight().lightLikeBlock()) {
+                GL11.glScalef(1.0F, -1.0F, 1.0F);
+                GL11.glRotatef(62.0F, 0.0F, 1.0F, 0.0F);
+                GL11.glRotatef(185.5F, 1.0F, 0.0F, 0.0F);
+            }
+            GL11.glRotatef(-22.5F, 0.0F, 1.0F, 0.0F);
+            GL11.glRotatef(135.0F, 1.0F, 0.0F, 0.0F);
+            RenderHelper.enableStandardItemLighting();
+        } finally {
+            GL11.glPopMatrix();
+        }
         GL11.glEnable(GL12.GL_RESCALE_NORMAL);
         GL11.glDisable(GL11.GL_CULL_FACE);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     private static void endGuiRenderState() {
+        TextureSamplingState.pop();
+        GL11.glPopAttrib();
+    }
+
+    private static void beginModelRenderState(JsonBlockModel model) {
+        beginModelRenderState(model, null);
+    }
+
+    private static void beginModelRenderState(JsonBlockModel model, JsonModelRenderType fallback) {
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_COLOR_BUFFER_BIT);
+        applyModelRenderType(model, fallback);
+    }
+
+    private static void applyModelRenderType(JsonBlockModel model, JsonModelRenderType fallback) {
+        JsonModelRenderType type = model.getRenderType() != null ? model.getRenderType() : fallback;
+        TextureSamplingState.push(type != null && type.isItemMipmapped());
+        if (GlintPipeline.isRendering()) return;
+        if (type == null) return;
+        if (type == JsonModelRenderType.SOLID) {
+            GL11.glDisable(GL11.GL_ALPHA_TEST);
+        } else {
+            GL11.glEnable(GL11.GL_ALPHA_TEST);
+            GL11.glAlphaFunc(GL11.GL_GEQUAL, 0.1F);
+        }
+        if (type.isTranslucent()) {
+            GL11.glEnable(GL11.GL_BLEND);
+            GL14.glBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        } else {
+            GL11.glDisable(GL11.GL_BLEND);
+        }
+    }
+
+    private static void endModelRenderState() {
+        TextureSamplingState.pop();
         GL11.glPopAttrib();
     }
 
     /**
      * Renders one model-local element without applying display or centering transforms.
      * Coordinates retain the standard JSON pixel-to-block conversion (1/16).
-     * The caller owns lightmap/emission; each face selects the correct legacy atlas.
+     * The caller owns the base lightmap; JSON emission raises each element's
+     * minimum light without changing the surrounding render state.
      */
     public static void renderItemElementGeometry(JsonBlockModel model, JsonModelElement element, int metadata) {
         renderItemElementGeometry(model, element, metadata, null);
     }
 
-    /** The stack carries modern definition tint sources, including potion color. */
+    /**
+     * The stack carries modern definition tint sources, including potion color.
+     */
     public static void renderItemElementGeometry(JsonBlockModel model, JsonModelElement element, ItemStack stack) {
         renderItemElementGeometry(model, element, stack.getItemSubtype(), stack);
     }
 
     private static void renderItemElementGeometry(JsonBlockModel model, JsonModelElement element, int metadata, ItemStack stack) {
         Tessellator tessellator = Tessellator.instance;
-        if (tessellator.isDrawing) throw new IllegalStateException("Item element rendering requires an idle Tessellator");
-        for (JsonModelDirection direction : JsonModelDirection.values()) {
-            JsonModelFace face = element.getFace(direction);
-            if (face == null) continue;
-            int textureType = getAtlasTextureType(model.resolveTexture(face.getTexture()), ITEM_TEXTURE_MAP);
-            bindTextureAtlas(textureType);
-            emitFace(tessellator, model, JsonBlockState.EMPTY_VARIANT, null, null, null, element,
-                    direction, 0, 0, 0, metadata, null, 1, 1, 1, textureType, true, false, stack);
+        if (tessellator.isDrawing)
+            throw new IllegalStateException("Item element rendering requires an idle Tessellator");
+        beginModelRenderState(model);
+        try {
+            for (JsonModelDirection direction : JsonModelDirection.values()) {
+                JsonModelFace face = element.getFace(direction);
+                if (face == null) continue;
+                int textureType = getAtlasTextureType(model.resolveTexture(face.getTexture()), ITEM_TEXTURE_MAP);
+                bindTextureAtlas(textureType);
+                emitFace(tessellator, model, JsonBlockState.EMPTY_VARIANT, null, null, null, element,
+                        direction, 0, 0, 0, metadata, null, 1, 1, 1, textureType, true, false, stack);
+            }
+        } finally {
+            endModelRenderState();
         }
     }
 
@@ -371,8 +459,18 @@ public final class JsonBlockModelRenderer {
         }
 
         JsonModelDirection facing = calculateFacing(transformedVertices, direction);
+        int previousBrightness = tessellator.brightness;
+        boolean previousHasBrightness = tessellator.hasBrightness;
+        AmbientOcclusionFace ambientFace = lightSampler != null && model.hasAmbientOcclusion()
+                && Minecraft.isAmbientOcclusionEnabled() && Block.lightValue[block.blockID] == 0
+                ? lightSampler.sampleAmbientFace(transformedVertices, facing) : null;
         if (lightSampler != null) {
-            tessellator.setBrightness(lightSampler.sampleFace(transformedVertices, facing));
+            tessellator.setBrightness(JsonModelLighting.lightCoordsWithEmission(
+                    lightSampler.sampleFace(transformedVertices, facing), element.getLightEmission()));
+        } else if (element.getLightEmission() > 0) {
+            int baseLight = (int) OpenGlHelperAccessor.ric$getBlockLight()
+                    | (int) OpenGlHelperAccessor.ric$getSkyLight() << 16;
+            tessellator.setBrightness(JsonModelLighting.lightCoordsWithEmission(baseLight, element.getLightEmission()));
         }
         float shade = applyFaceShade ? getShade(facing, element.isShade()) : 1.0F;
         if (face.getTintIndex() >= 0) {
@@ -382,18 +480,33 @@ public final class JsonBlockModelRenderer {
                 green *= ((color >> 8) & 255) / 255f;
                 blue *= (color & 255) / 255f;
             }
-            tessellator.setColorOpaque_F(red * shade, green * shade, blue * shade);
         } else {
-            tessellator.setColorOpaque_F(shade, shade, shade);
+            red = green = blue = 1.0F;
         }
-        setNormal(tessellator, facing);
+        double[] normal = calculateNormal(transformedVertices);
+        if (normal == null) {
+            setNormal(tessellator, facing);
+        } else {
+            tessellator.setNormal((float) normal[0], (float) normal[1], (float) normal[2]);
+        }
         for (int i = 0; i < 4; i++) {
+            float vertexShade = shade * (ambientFace != null ? ambientFace.brightness[i] : 1.0F);
+            tessellator.setColorOpaque_F(red * vertexShade, green * vertexShade, blue * vertexShade);
+            if (ambientFace != null) {
+                tessellator.setBrightness(JsonModelLighting.lightCoordsWithEmission(
+                        ambientFace.lightmap[i], element.getLightEmission()));
+            }
             double[] transformed = transformedVertices[i];
             tessellator.addVertexWithUV(transformed[0], transformed[1], transformed[2], textureUv[i][0], textureUv[i][1]);
         }
 
         if (startedDrawing) {
-            tessellator.draw();
+            try {
+                tessellator.draw();
+            } finally {
+                tessellator.brightness = previousBrightness;
+                tessellator.hasBrightness = previousHasBrightness;
+            }
         }
     }
 
@@ -471,6 +584,7 @@ public final class JsonBlockModelRenderer {
                 ? TextureMap.locationItemsTexture
                 : TextureMap.locationBlocksTexture;
         Minecraft.getMinecraft().getTextureManager().bindTexture(atlasLocation);
+        TextureSamplingState.apply();
     }
 
     public static String toAtlasIconName(String textureReference, int textureType) {
@@ -749,10 +863,23 @@ public final class JsonBlockModelRenderer {
     }
 
     private static JsonModelDirection calculateFacing(double[][] vertices, JsonModelDirection fallbackDirection) {
-        if (vertices == null || vertices.length < 3) {
-            return fallbackDirection;
+        double[] normal = calculateNormal(vertices);
+        if (normal == null) return fallbackDirection;
+
+        JsonModelDirection bestDirection = null;
+        double bestDot = 0.0D;
+        for (JsonModelDirection candidate : JsonModelDirection.values()) {
+            double dot = normal[0] * candidateNormalX(candidate) + normal[1] * candidateNormalY(candidate) + normal[2] * candidateNormalZ(candidate);
+            if (dot >= 0.0D && dot > bestDot) {
+                bestDot = dot;
+                bestDirection = candidate;
+            }
         }
 
+        return bestDirection != null ? bestDirection : fallbackDirection;
+    }
+
+    static double[] calculateNormal(double[][] vertices) {
         double[] v0 = vertices[0];
         double[] v1 = vertices[1];
         double[] v2 = vertices[2];
@@ -765,26 +892,12 @@ public final class JsonBlockModelRenderer {
         };
 
         double lengthSquared = normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2];
-        if (lengthSquared <= EPSILON) {
-            return fallbackDirection;
+        if (lengthSquared == 0.0D) {
+            return null;
         }
 
         double length = Math.sqrt(lengthSquared);
-        double nx = normal[0] / length;
-        double ny = normal[1] / length;
-        double nz = normal[2] / length;
-
-        JsonModelDirection bestDirection = null;
-        double bestDot = 0.0D;
-        for (JsonModelDirection candidate : JsonModelDirection.values()) {
-            double dot = nx * candidateNormalX(candidate) + ny * candidateNormalY(candidate) + nz * candidateNormalZ(candidate);
-            if (dot >= 0.0D && dot > bestDot) {
-                bestDot = dot;
-                bestDirection = candidate;
-            }
-        }
-
-        return bestDirection != null ? bestDirection : fallbackDirection;
+        return new double[]{normal[0] / length, normal[1] / length, normal[2] / length};
     }
 
     private static double candidateNormalX(JsonModelDirection direction) {

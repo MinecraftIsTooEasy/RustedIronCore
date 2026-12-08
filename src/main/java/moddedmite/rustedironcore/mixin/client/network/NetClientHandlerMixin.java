@@ -1,13 +1,35 @@
 package moddedmite.rustedironcore.mixin.client.network;
 
 import moddedmite.rustedironcore.api.event.Handlers;
+import moddedmite.rustedironcore.api.entity.Interaction;
 import moddedmite.rustedironcore.api.event.handler.EntityTrackerHandler;
 import moddedmite.rustedironcore.internal.chat.ChatClickSupport;
 import moddedmite.rustedironcore.internal.client.chat.ChatGuiAccess;
 import moddedmite.rustedironcore.network.PacketByteBuf;
 import moddedmite.rustedironcore.network.PacketReader;
 import moddedmite.rustedironcore.network.PacketSupplier;
-import net.minecraft.*;
+import net.minecraft.ChatMessageComponent;
+import net.minecraft.Entity;
+import net.minecraft.EntityArrow;
+import net.minecraft.EntityBoat;
+import net.minecraft.EntityLivingBase;
+import net.minecraft.Minecraft;
+import net.minecraft.NetClientHandler;
+import net.minecraft.Packet;
+import net.minecraft.Packet1Login;
+import net.minecraft.Packet3Chat;
+import net.minecraft.Packet23VehicleSpawn;
+import net.minecraft.Packet40EntityMetadata;
+import net.minecraft.Packet132TileEntityData;
+import net.minecraft.Packet250CustomPayload;
+import net.minecraft.Packet255KickDisconnect;
+import net.minecraft.SpatialScaler;
+import net.minecraft.TileEntity;
+import net.minecraft.TileEntityBeacon;
+import net.minecraft.TileEntityCommandBlock;
+import net.minecraft.TileEntityMobSpawner;
+import net.minecraft.TileEntitySkull;
+import net.minecraft.WorldClient;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
@@ -21,6 +43,7 @@ import java.util.Optional;
 
 @Mixin(NetClientHandler.class)
 public abstract class NetClientHandlerMixin {
+
     @Shadow
     public Minecraft mc;
 
@@ -29,6 +52,12 @@ public abstract class NetClientHandlerMixin {
 
     @Shadow
     protected abstract Entity getEntityByID(int par1);
+
+    @Inject(method = "handleEntityMetadata(Lnet/minecraft/Packet40EntityMetadata;)V", at = @At("RETURN"))
+    private void updateInteractionDimensions(Packet40EntityMetadata packet, CallbackInfo ci) {
+        Entity entity = getEntityByID(packet.entityId);
+        if (entity instanceof Interaction interaction) interaction.updateDimensions();
+    }
 
     @Inject(method = "handleChat", at = @At("HEAD"), cancellable = true)
     private void readChatComponents(Packet3Chat packet, CallbackInfo ci) {

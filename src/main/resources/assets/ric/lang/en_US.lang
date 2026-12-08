@@ -12,6 +12,8 @@ ric.statement_countdown=You should not see this text, please report as a bug
 ric.gui.resourcepacks.info=MITE Resource Pack 1.6.4 needs to be installed!
 ric.gui.resourcepacks.info.website.1=Visit
 ric.gui.resourcepacks.info.website.2=for more information.
+gui.entity_tooltip.type=Type: %s
+entity.Player.name=Player
 
 biome.ocean.name=Ocean
 biome.plains.name=Plains

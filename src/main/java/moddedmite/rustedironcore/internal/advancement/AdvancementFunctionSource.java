@@ -2,12 +2,14 @@ package moddedmite.rustedironcore.internal.advancement;
 
 import net.minecraft.ChatMessageComponent;
 import net.minecraft.ChunkCoordinates;
-import net.minecraft.ICommandSender;
+import moddedmite.rustedironcore.internal.command.FunctionCommandSource;
 import net.minecraft.ServerPlayer;
 import net.minecraft.World;
 
-/** Function rewards use the recipient's position and the modern function permission level. */
-public record AdvancementFunctionSource(ServerPlayer player) implements ICommandSender {
+/**
+ * Function rewards use the recipient's position and the modern function permission level.
+ */
+public record AdvancementFunctionSource(ServerPlayer player) implements FunctionCommandSource {
 
     public String resolveSelf(String command) {
         StringBuilder result = new StringBuilder();
@@ -15,8 +17,16 @@ public record AdvancementFunctionSource(ServerPlayer player) implements ICommand
         boolean escaped = false;
         for (int i = 0; i < command.length(); i++) {
             char current = command.charAt(i);
-            if (escaped) { result.append(current); escaped = false; continue; }
-            if (current == '\\' && quote != 0) { result.append(current); escaped = true; continue; }
+            if (escaped) {
+                result.append(current);
+                escaped = false;
+                continue;
+            }
+            if (current == '\\' && quote != 0) {
+                result.append(current);
+                escaped = true;
+                continue;
+            }
             if (current == '"' || current == '\'') {
                 if (quote == current) quote = 0;
                 else if (quote == 0) quote = current;

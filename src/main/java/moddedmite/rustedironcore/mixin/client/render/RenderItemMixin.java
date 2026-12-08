@@ -12,8 +12,10 @@ import net.minecraft.TextureManager;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(RenderItem.class)
@@ -22,15 +24,25 @@ public abstract class RenderItemMixin {
     @Shadow
     public float zLevel;
 
+    @Unique
+    private boolean ric$jsonGuiRendered;
+
     @Inject(method = "renderItemIntoGUI", at = @At("HEAD"), cancellable = true)
     private void renderJsonItemIntoGui(FontRenderer par1FontRenderer, TextureManager par2TextureManager, ItemStack par3ItemStack, int par4, int par5, CallbackInfo ci) {
+        ric$jsonGuiRendered = false;
         if (par3ItemStack == null) {
             return;
         }
 
         if (JsonBlockModelManager.INSTANCE.renderItemIntoGui(par3ItemStack, par4, par5, this.zLevel)) {
+            ric$jsonGuiRendered = true;
             ci.cancel();
         }
+    }
+
+    @Redirect(method = "renderItemAndEffectIntoGUI", at = @At(value = "INVOKE", target = "Lnet/minecraft/ItemStack;hasEffect()Z"))
+    private boolean renderNativeGlint(ItemStack stack) {
+        return !ric$jsonGuiRendered && stack.hasEffect();
     }
 
     @Inject(method = "doRenderItem", at = @At("HEAD"), cancellable = true)

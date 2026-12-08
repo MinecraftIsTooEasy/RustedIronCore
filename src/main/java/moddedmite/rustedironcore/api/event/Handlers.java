@@ -22,8 +22,10 @@ public class Handlers {
     public static final BiomeDecorationHandler BiomeDecoration = new BiomeDecorationHandler();
     /**
      * This handler do many things:
+     * <ul>
      * <li>Modify the process of biome generation, see {@link GenLayer}.</li>
      * <li>Register biomes for structures, like stronghold, village.</li>
+     * </ul>
      */
     public static final BiomeGenerateHandler BiomeGenerate = new BiomeGenerateHandler();
     /**

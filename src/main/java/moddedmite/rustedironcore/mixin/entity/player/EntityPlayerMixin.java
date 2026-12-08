@@ -10,6 +10,7 @@ import moddedmite.rustedironcore.api.advancement.AdvancementPlayer;
 import moddedmite.rustedironcore.api.advancement.CriteriaTriggers;
 import moddedmite.rustedironcore.api.advancement.PlayerAdvancements;
 import moddedmite.rustedironcore.api.event.Handlers;
+import moddedmite.rustedironcore.api.entity.Interaction;
 import moddedmite.rustedironcore.api.player.PlayerAPI;
 import net.minecraft.Block;
 import net.minecraft.ChunkCoordinates;
@@ -39,6 +40,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(EntityPlayer.class)
 public abstract class EntityPlayerMixin extends EntityLivingBase implements PlayerAPI, AdvancementPlayer {
 
+    @Inject(method = "attackTargetEntityWithCurrentItem(Lnet/minecraft/Entity;)V", at = @At("HEAD"), cancellable = true)
+    private void handleInteractionAttack(Entity target, CallbackInfo ci) {
+        if (target instanceof Interaction interaction && interaction.skipAttackInteraction(this.getAsPlayer())) {
+            ci.cancel();
+        }
+    }
+
     @Unique
     private final PlayerAdvancements ric$advancements = new PlayerAdvancements();
 
@@ -66,7 +74,8 @@ public abstract class EntityPlayerMixin extends EntityLivingBase implements Play
         ItemStack held = player.getHeldItemStack();
         ItemStack used = held == null ? null : held.copy();
         boolean result = original.call(item, player, partialTick, control);
-        if (result && hit != null && hit.isBlock()) CriteriaTriggers.itemUsedOnBlock(player, player.worldObj, hit.block_hit_x, hit.block_hit_y, hit.block_hit_z, used);
+        if (result && hit != null && hit.isBlock())
+            CriteriaTriggers.itemUsedOnBlock(player, player.worldObj, hit.block_hit_x, hit.block_hit_y, hit.block_hit_z, used);
         return result;
     }
 

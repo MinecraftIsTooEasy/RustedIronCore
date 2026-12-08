@@ -3,7 +3,13 @@ package moddedmite.rustedironcore.mixin.client;
 import moddedmite.rustedironcore.api.block.PickBlock;
 import moddedmite.rustedironcore.api.event.Handlers;
 import moddedmite.rustedironcore.api.model.JsonBlockModelManager;
+import moddedmite.rustedironcore.api.model.blockbench.BlockbenchModels;
 import moddedmite.rustedironcore.api.sound.ResourceSoundPlayer;
+import moddedmite.rustedironcore.internal.client.render.TransparencyPipeline;
+import moddedmite.rustedironcore.internal.client.render.OutlinePipeline;
+import moddedmite.rustedironcore.internal.client.render.GlintPipeline;
+import moddedmite.rustedironcore.internal.client.render.ClientAnimationEffects;
+import moddedmite.rustedironcore.internal.client.render.TerrainSection;
 import moddedmite.rustedironcore.internal.client.chat.ComponentTranslationManager;
 import moddedmite.rustedironcore.internal.client.hud.ClientHud;
 import moddedmite.rustedironcore.internal.client.advancement.ClientAdvancements;
@@ -42,6 +48,11 @@ public abstract class MinecraftMixin {
     private void addGui(CallbackInfo ci) {
         Handlers.Initialization.onClientStarted(Minecraft.getMinecraft());
         ((ReloadableResourceManager) this.getResourceManager()).registerReloadListener(JsonBlockModelManager.INSTANCE);
+        ((ReloadableResourceManager) this.getResourceManager()).registerReloadListener(BlockbenchModels.INSTANCE);
+        ((ReloadableResourceManager) this.getResourceManager()).registerReloadListener(TransparencyPipeline::reload);
+        ((ReloadableResourceManager) this.getResourceManager()).registerReloadListener(resources -> OutlinePipeline.close());
+        ((ReloadableResourceManager) this.getResourceManager()).registerReloadListener(resources -> GlintPipeline.close());
+        ((ReloadableResourceManager) this.getResourceManager()).registerReloadListener(resources -> ClientAnimationEffects.clear());
         ((ReloadableResourceManager) this.getResourceManager()).registerReloadListener(ComponentTranslationManager.INSTANCE);
         ((ReloadableResourceManager) this.getResourceManager()).registerReloadListener(ResourceSoundPlayer::reload);
     }
@@ -56,7 +67,8 @@ public abstract class MinecraftMixin {
         Minecraft client = Minecraft.getMinecraft();
         RaycastCollision target = client.objectMouseOver;
         if (target == null || !target.isBlock()) return;
-        if (!(target.world.getBlock(target.block_hit_x, target.block_hit_y, target.block_hit_z) instanceof PickBlock block)) return;
+        if (!(target.world.getBlock(target.block_hit_x, target.block_hit_y, target.block_hit_z) instanceof PickBlock block))
+            return;
         callback.cancel();
         ItemStack picked = block.getPickBlock(target.world, target.block_hit_x, target.block_hit_y, target.block_hit_z, client.thePlayer);
         if (picked == null) return;
@@ -99,6 +111,8 @@ public abstract class MinecraftMixin {
     @Inject(method = "loadWorld(Lnet/minecraft/WorldClient;Ljava/lang/String;)V", at = @At("HEAD"))
     private void onWorldLoadStart(WorldClient par1WorldClient, String par2Str, CallbackInfo ci) {
         if (par1WorldClient == null) {
+            ClientAnimationEffects.clear();
+            TerrainSection.clearBuildBuffers();
             ClientHud.reset();
             ClientAdvancements.clear();
         }

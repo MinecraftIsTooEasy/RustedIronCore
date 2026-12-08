@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -46,6 +47,7 @@ public final class JsonBlockModelManager implements ResourceManagerReloadListene
 
     private final Map<Identifier, Optional<JsonBlockState>> blockStateCache = new HashMap<>();
     private final Map<Identifier, Optional<JsonBlockModel>> modelCache = new HashMap<>();
+    private final Set<Identifier> loadingModels = new HashSet<>();
     private final Map<Block, Identifier> blockModelOverrides = new IdentityHashMap<>();
     private final Map<Block, Identifier> blockStateOverrides = new IdentityHashMap<>();
     private final Map<Integer, Identifier> blockMetadataModelOverrides = new HashMap<>();
@@ -54,6 +56,7 @@ public final class JsonBlockModelManager implements ResourceManagerReloadListene
     private final Map<Item, Identifier> itemModelOverrides = new IdentityHashMap<>();
     private final Map<Long, Identifier> itemMetadataModelOverrides = new HashMap<>();
     private final Map<Block, Identifier> blockItemModelOverrides = new IdentityHashMap<>();
+    private final Map<String, List<Identifier>> displayBlockStates = new LinkedHashMap<>();
     private final Map<Integer, Identifier> blockItemMetadataModelOverrides = new HashMap<>();
     private final Map<Item, Map<Identifier, JsonItemModelPredicate>> itemModelPredicates = new IdentityHashMap<>();
     private final Set<Block> jsonBlocks = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -72,10 +75,13 @@ public final class JsonBlockModelManager implements ResourceManagerReloadListene
         this.invalidateResourceCaches();
     }
 
-    /** Also called before stitching: reload-listener registration order must not expose old models. */
+    /**
+     * Also called before stitching: reload-listener registration order must not expose old models.
+     */
     public void invalidateResourceCaches() {
         this.blockStateCache.clear();
         this.modelCache.clear();
+        this.loadingModels.clear();
         this.itemDefinitionCache.clear();
     }
 
@@ -256,6 +262,36 @@ public final class JsonBlockModelManager implements ResourceManagerReloadListene
     }
 
     public boolean renderBlock(RenderBlocks renderBlocks, Block block, int x, int y, int z, int metadata) {
+        return this.renderBlock(renderBlocks, block, x, y, z, metadata, -1);
+    }
+
+    /**
+     * Zero means the block has no JSON geometry and should use its native renderer.
+     */
+    public int getTerrainRenderPassMask(Block block, IBlockAccess access, int x, int y, int z, int metadata, int nativePass) {
+        return getTerrainRenderPassMask(this.getBlockModelSelections(block, access, x, y, z, metadata), nativePass);
+    }
+
+    static int getTerrainRenderPassMask(List<BlockModelSelection> selections, int nativePass) {
+        int mask = 0;
+        for (BlockModelSelection selection : selections) {
+            if (!selection.model().getElements().isEmpty()) {
+                mask |= 1 << selection.model().getTerrainRenderPass(nativePass);
+            }
+        }
+        return mask;
+    }
+
+    static List<BlockModelSelection> getItemRenderOrder(List<BlockModelSelection> selections, int nativePass) {
+        List<BlockModelSelection> ordered = new ArrayList<>(selections);
+        ordered.sort(Comparator.comparingInt(selection -> selection.model().getTerrainRenderPass(nativePass)));
+        return ordered;
+    }
+
+    /**
+     * The active terrain pass filters individual multipart models, not the whole block.
+     */
+    public boolean renderBlock(RenderBlocks renderBlocks, Block block, int x, int y, int z, int metadata, int pass) {
         List<BlockModelSelection> selections = this.getBlockModelSelections(block, renderBlocks.blockAccess, x, y, z, metadata);
         if (selections.isEmpty()) {
             return false;
@@ -267,15 +303,13 @@ public final class JsonBlockModelManager implements ResourceManagerReloadListene
         float blue = (color & 255) / 255.0F;
         boolean rendered = false;
         for (BlockModelSelection selection : selections) {
-            if (!selection.model().getElements().isEmpty()) {
+            if (!selection.model().getElements().isEmpty()
+                    && (pass < 0 || selection.model().getTerrainRenderPass(block.getRenderBlockPass()) == pass)) {
                 JsonBlockModelRenderer.renderBlock(selection.model(), selection.variant(), renderBlocks, block, x, y, z, metadata, red, green, blue);
                 rendered = true;
             }
         }
-        if (!rendered) {
-            return false;
-        }
-        return true;
+        return rendered;
     }
 
     public boolean renderBlockAsItem(Block block, int metadata, float brightness) {
@@ -312,7 +346,8 @@ public final class JsonBlockModelManager implements ResourceManagerReloadListene
         if (!this.jsonBlocks.contains(block)) {
             return false;
         }
-        List<BlockModelSelection> selections = this.getBlockModelSelections(block, null, 0, 0, 0, metadata);
+        List<BlockModelSelection> selections = getItemRenderOrder(
+                this.getBlockModelSelections(block, null, 0, 0, 0, metadata), block.getRenderBlockPass());
         if (selections.isEmpty()) {
             return false;
         }
@@ -334,12 +369,15 @@ public final class JsonBlockModelManager implements ResourceManagerReloadListene
         return rendered;
     }
 
-    /** Draws the registered block-state model in the current item-space matrix without applying JSON display transforms. */
+    /**
+     * Draws the registered block-state model in the current item-space matrix without applying JSON display transforms.
+     */
     public boolean renderBlockAsItemGeometry(Block block, int metadata, float brightness) {
         if (block == null || !this.jsonBlocks.contains(block)) {
             return false;
         }
-        List<BlockModelSelection> selections = this.getBlockModelSelections(block, null, 0, 0, 0, metadata);
+        List<BlockModelSelection> selections = getItemRenderOrder(
+                this.getBlockModelSelections(block, null, 0, 0, 0, metadata), block.getRenderBlockPass());
         boolean rendered = false;
         for (BlockModelSelection selection : selections) {
             if (!selection.model().getElements().isEmpty()) {
@@ -407,7 +445,8 @@ public final class JsonBlockModelManager implements ResourceManagerReloadListene
             if (!this.jsonBlocks.contains(block)) {
                 return false;
             }
-            List<BlockModelSelection> selections = this.getBlockModelSelections(block, null, 0, 0, 0, stack.getItemSubtype());
+            List<BlockModelSelection> selections = getItemRenderOrder(
+                    this.getBlockModelSelections(block, null, 0, 0, 0, stack.getItemSubtype()), block.getRenderBlockPass());
             if (selections.isEmpty()) {
                 return false;
             }
@@ -453,7 +492,9 @@ public final class JsonBlockModelManager implements ResourceManagerReloadListene
         return selection.map(BlockModelSelection::model);
     }
 
-    /** Loads a model by its full resource path, such as {@code modid:item/model_name}. */
+    /**
+     * Loads a model by its full resource path, such as {@code modid:item/model_name}.
+     */
     public Optional<JsonBlockModel> getModel(Identifier modelId) {
         if (modelId == null) {
             return Optional.empty();
@@ -492,19 +533,22 @@ public final class JsonBlockModelManager implements ResourceManagerReloadListene
             return List.of(new BlockModelSelection(model.get(), JsonBlockState.EMPTY_VARIANT));
         }
         return this.jsonBlocks.contains(block)
-                ? this.getBlockModelSelections(block, null, 0, 0, 0, stack.getItemSubtype())
+                ? getItemRenderOrder(this.getBlockModelSelections(block, null, 0, 0, 0, stack.getItemSubtype()), block.getRenderBlockPass())
                 : List.of();
     }
 
     private Optional<JsonBlockModel> getDefinedItemModel(ItemStack stack, EntityLivingBase entity, JsonModelDisplayContext context) {
         JsonItemDefinitionBinding selected = null;
-        for (List<JsonItemDefinitionBinding> bindings : this.itemDefinitions.values()) for (JsonItemDefinitionBinding binding : bindings)
-            if (binding.item() == stack.getItem() && binding.subtype().test(stack.getItemSubtype())) selected = binding;
+        for (List<JsonItemDefinitionBinding> bindings : this.itemDefinitions.values())
+            for (JsonItemDefinitionBinding binding : bindings)
+                if (binding.item() == stack.getItem() && binding.subtype().test(stack.getItemSubtype()))
+                    selected = binding;
         if (selected != null) {
             Optional<JsonItemDefinition> definition = this.loadItemDefinition(selected.definition());
             if (definition.isPresent()) {
                 JsonItemDefinition.Selection choice = definition.get().resolve(new JsonLegacyItemProperties(stack, entity, context));
-                if (choice != null) return this.loadModel(choice.model()).map(model -> model.withItemTints(choice.tints()));
+                if (choice != null)
+                    return this.loadModel(choice.model()).map(model -> model.withItemTints(choice.tints()));
             }
         }
         return Optional.empty();
@@ -516,8 +560,12 @@ public final class JsonBlockModelManager implements ResourceManagerReloadListene
             try (InputStream stream = Minecraft.getMinecraft().getResourceManager().getResource(location).getInputStream();
                  InputStreamReader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
                 return Optional.of(JsonItemDefinition.read(new JsonParser().parse(reader).getAsJsonObject()));
-            } catch (IOException exception) { return Optional.empty(); }
-            catch (RuntimeException exception) { LOGGER.warn("Failed to load modern item definition {}", key, exception); return Optional.empty(); }
+            } catch (IOException exception) {
+                return Optional.empty();
+            } catch (RuntimeException exception) {
+                LOGGER.warn("Failed to load modern item definition {}", key, exception);
+                return Optional.empty();
+            }
         });
     }
 
@@ -566,7 +614,7 @@ public final class JsonBlockModelManager implements ResourceManagerReloadListene
             if (!this.matchesItemOverride(stack, entity, override)) {
                 continue;
             }
-            Identifier modelId = normalizeModelId(override.getModelId(), "item");
+            Identifier modelId = override.getModelId();
             if (modelId.equals(model.getModelId())) {
                 return model;
             }
@@ -660,14 +708,17 @@ public final class JsonBlockModelManager implements ResourceManagerReloadListene
         }
 
         for (List<Identifier> models : this.auxiliaryModels.values()) {
-            for (Identifier id : models) this.loadModel(id).ifPresent(model ->
-                    collectTextureIcons(model, textureType, ITEM_TEXTURE_MAP, iconNames));
-        }
-        for (List<JsonItemDefinitionBinding> bindings : this.itemDefinitions.values()) for (JsonItemDefinitionBinding binding : bindings)
-            this.loadItemDefinition(binding.definition()).ifPresent(definition -> {
-                for (Identifier id : definition.modelIds()) this.loadModel(id).ifPresent(model ->
+            for (Identifier id : models)
+                this.loadModel(id).ifPresent(model ->
                         collectTextureIcons(model, textureType, ITEM_TEXTURE_MAP, iconNames));
-            });
+        }
+        for (List<JsonItemDefinitionBinding> bindings : this.itemDefinitions.values())
+            for (JsonItemDefinitionBinding binding : bindings)
+                this.loadItemDefinition(binding.definition()).ifPresent(definition -> {
+                    for (Identifier id : definition.modelIds())
+                        this.loadModel(id).ifPresent(model ->
+                                collectTextureIcons(model, textureType, ITEM_TEXTURE_MAP, iconNames));
+                });
 
         for (String iconName : iconNames) {
             textureMap.registerIcon(iconName);
@@ -706,6 +757,9 @@ public final class JsonBlockModelManager implements ResourceManagerReloadListene
         for (Identifier blockStateId : this.blockMetadataStateOverrides.values()) {
             this.readBlockState(blockStateId).ifPresent(blockState -> collectBlockStateTextureIcons(blockState, iconNames));
         }
+        for (List<Identifier> owned : displayBlockStates.values())
+            for (Identifier id : owned)
+                readBlockState(id).ifPresent(state -> collectBlockStateTextureIcons(state, iconNames));
     }
 
     private void collectItemTextureIcons(Set<String> iconNames, int textureType) {
@@ -754,7 +808,7 @@ public final class JsonBlockModelManager implements ResourceManagerReloadListene
             }
         }
         for (JsonItemModelOverride override : model.getOverrides()) {
-            Identifier modelId = normalizeModelId(override.getModelId(), "item");
+            Identifier modelId = override.getModelId();
             this.loadModel(modelId).ifPresent(overrideModel ->
                     this.collectTextureIcons(
                             overrideModel, textureType, defaultTextureType, iconNames, visitedModels));
@@ -763,7 +817,7 @@ public final class JsonBlockModelManager implements ResourceManagerReloadListene
 
     private void collectBlockStateTextureIcons(JsonBlockState blockState, Set<String> iconNames) {
         for (Identifier modelId : blockState.collectModelIds()) {
-            this.loadModel(normalizeModelId(modelId, "block")).ifPresent(model -> collectTextureIcons(model, BLOCK_TEXTURE_MAP, iconNames));
+            this.loadModel(modelId).ifPresent(model -> collectTextureIcons(model, BLOCK_TEXTURE_MAP, iconNames));
         }
     }
 
@@ -772,7 +826,25 @@ public final class JsonBlockModelManager implements ResourceManagerReloadListene
         return selections.isEmpty() ? Optional.empty() : Optional.of(selections.get(0));
     }
 
-    private List<BlockModelSelection> getBlockModelSelections(Block block, IBlockAccess blockAccess, int x, int y, int z, int metadata) {
+    /**
+     * Register before texture stitching when a display has no world block binding.
+     */
+    public void registerDisplayBlockStates(String owner, Collection<Identifier> ids) {
+        displayBlockStates.put(owner, ids.stream().map(id -> normalizeResourceId(id, "blockstates")).toList());
+    }
+
+    public List<BlockModelSelection> getBlockModelSelections(Identifier id, Map<String, String> properties) {
+        Identifier normalized = normalizeResourceId(id, "blockstates");
+        Optional<JsonBlockState> state = blockStateCache.computeIfAbsent(normalized, this::readBlockState);
+        List<BlockModelSelection> selections = new ArrayList<>();
+        if (state.isPresent())
+            for (JsonBlockState.Variant variant : state.get().getVariants(0, properties))
+                if (variant.getModelId() != null)
+                    loadModel(variant.getModelId()).ifPresent(model -> selections.add(new BlockModelSelection(model, variant)));
+        return List.copyOf(selections);
+    }
+
+    public List<BlockModelSelection> getBlockModelSelections(Block block, IBlockAccess blockAccess, int x, int y, int z, int metadata) {
         List<BlockModelSelection> selections = new ArrayList<>();
         if (block == null) {
             return selections;
@@ -802,7 +874,7 @@ public final class JsonBlockModelManager implements ResourceManagerReloadListene
                 if (variant.getModelId() == null) {
                     continue;
                 }
-                Optional<JsonBlockModel> model = this.loadModel(normalizeModelId(variant.getModelId(), "block"));
+                Optional<JsonBlockModel> model = this.loadModel(variant.getModelId());
                 if (model.isPresent()) {
                     selections.add(new BlockModelSelection(model.get(), variant));
                 }
@@ -859,7 +931,9 @@ public final class JsonBlockModelManager implements ResourceManagerReloadListene
         return properties;
     }
 
-    /** Only properties supplied by a registered resolver; no metadata heuristics. */
+    /**
+     * Only properties supplied by a registered resolver; no metadata heuristics.
+     */
     public Map<String, String> getDeclaredBlockStateProperties(Block block, IBlockAccess blockAccess, int x, int y, int z, int metadata) {
         Map<String, String> properties = new LinkedHashMap<>();
         JsonBlockStatePropertyResolver resolver = this.blockStatePropertyResolvers.get(block);
@@ -884,9 +958,16 @@ public final class JsonBlockModelManager implements ResourceManagerReloadListene
             return cached;
         }
 
-        Optional<JsonBlockModel> loaded = this.readModel(modelId);
-        this.modelCache.put(modelId, loaded);
-        return loaded;
+        if (!this.loadingModels.add(modelId)) {
+            throw new IllegalStateException("Circular JSON model parent: " + modelId);
+        }
+        try {
+            Optional<JsonBlockModel> loaded = this.readModel(modelId);
+            this.modelCache.put(modelId, loaded);
+            return loaded;
+        } finally {
+            this.loadingModels.remove(modelId);
+        }
     }
 
     private Optional<JsonBlockModel> readModel(Identifier modelId) {

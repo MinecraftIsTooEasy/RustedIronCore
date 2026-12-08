@@ -1,0 +1,13 @@
+{
+  "name": "ric-model-runtime-build",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": { "build": "node build.cjs" },
+  "dependencies": {
+    "@babel/standalone": "7.26.9",
+    "molangjs": "1.7.1",
+    "three": "0.134.0",
+    "tinycolor2": "1.4.2",
+    "wintersky": "1.4.0"
+  }
+}

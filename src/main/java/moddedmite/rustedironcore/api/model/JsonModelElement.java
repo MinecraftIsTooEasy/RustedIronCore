@@ -21,10 +21,17 @@ public final class JsonModelElement {
     private final JsonModelRotation rotation;
     private final EnumMap<JsonModelDirection, JsonModelFace> faces;
     private final boolean shade;
+    private final int lightEmission;
 
     private JsonModelElement(String name, float fromX, float fromY, float fromZ,
                              float toX, float toY, float toZ, JsonModelRotation rotation,
                              EnumMap<JsonModelDirection, JsonModelFace> faces, boolean shade) {
+        this(name, fromX, fromY, fromZ, toX, toY, toZ, rotation, faces, shade, 0);
+    }
+
+    private JsonModelElement(String name, float fromX, float fromY, float fromZ,
+                             float toX, float toY, float toZ, JsonModelRotation rotation,
+                             EnumMap<JsonModelDirection, JsonModelFace> faces, boolean shade, int lightEmission) {
         this.name = name;
         this.fromX = fromX;
         this.fromY = fromY;
@@ -35,6 +42,7 @@ public final class JsonModelElement {
         this.rotation = rotation;
         this.faces = faces;
         this.shade = shade;
+        this.lightEmission = lightEmission;
     }
 
     public static JsonModelElement fromJson(JsonObject object) {
@@ -57,8 +65,12 @@ public final class JsonModelElement {
 
         String name = object.has("name") ? object.get("name").getAsString() : "";
         boolean shade = !object.has("shade") || object.get("shade").getAsBoolean();
+        int lightEmission = object.has("light_emission") ? object.get("light_emission").getAsInt() : 0;
+        if (lightEmission < 0 || lightEmission > 15) {
+            throw new IllegalArgumentException("Expected light_emission between 0 and 15, got " + lightEmission);
+        }
         return new JsonModelElement(name, from[0], from[1], from[2], to[0], to[1], to[2],
-                rotation, faces, shade);
+                rotation, faces, shade, lightEmission);
     }
 
     static JsonModelElement cubeAll() {
@@ -246,6 +258,10 @@ public final class JsonModelElement {
 
     public boolean isShade() {
         return this.shade;
+    }
+
+    public int getLightEmission() {
+        return this.lightEmission;
     }
 
     static float[] parseVector(JsonArray array, float x, float y, float z) {

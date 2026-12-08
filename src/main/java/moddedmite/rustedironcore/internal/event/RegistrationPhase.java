@@ -6,6 +6,7 @@ public enum RegistrationPhase {
     BLOCKS,
     ENCHANTMENTS,
     ENTITIES,
+    ENTITY_TRACKERS,
     BLOCK_ENTITIES,
     PACKETS,
     ACHIEVEMENTS,

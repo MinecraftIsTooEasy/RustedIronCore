@@ -11,7 +11,6 @@ import moddedmite.rustedironcore.internal.client.chat.ChatGuiAccess;
 import moddedmite.rustedironcore.internal.client.chat.ChatInteractionHit;
 import moddedmite.rustedironcore.internal.client.chat.ChatInteractionRenderer;
 import moddedmite.rustedironcore.internal.command.CommandSuggestionResult;
-import net.minecraft.ChatAllowedCharacters;
 import net.minecraft.ChatClickData;
 import net.minecraft.GuiChat;
 import net.minecraft.GuiConfirmOpenLink;
@@ -181,9 +180,11 @@ public abstract class GuiChatMixin extends GuiScreen implements ChatCommandSugge
         }
 
         String insertion = hit.span().insertion();
-        if (GuiScreen.isShiftKeyDown() && insertion != null) {
-            this.inputField.writeText(ChatAllowedCharacters.filerAllowedCharacters(insertion));
-            ci.cancel();
+        if (GuiScreen.isShiftKeyDown()) {
+            if (insertion != null) {
+                this.inputField.writeText(insertion);
+                this.ric$refreshCommandSuggestions();
+            }
             return;
         }
 
@@ -201,7 +202,7 @@ public abstract class GuiChatMixin extends GuiScreen implements ChatCommandSugge
         int scaledMouseY = resolution.getScaledHeight()
                 - mouseY * resolution.getScaledHeight() / this.mc.displayHeight - 1;
         ChatInteractionHit hit = ((ChatGuiAccess) chat).ric$getInteractionAt(scaledMouseX, scaledMouseY);
-        return hit != null && hit.span().clickEvent() != null ? null : chat.func_73766_a(mouseX, mouseY);
+        return GuiScreen.isShiftKeyDown() || hit != null && hit.span().clickEvent() != null ? null : chat.func_73766_a(mouseX, mouseY);
     }
 
 }

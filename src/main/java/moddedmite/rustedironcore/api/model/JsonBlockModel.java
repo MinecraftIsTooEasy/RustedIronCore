@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 public final class JsonBlockModel {
 
@@ -31,9 +32,12 @@ public final class JsonBlockModel {
     private final JsonDisplayTransforms displayTransforms;
     private final boolean generatedItem;
     private final boolean builtInEntity;
+    private final JsonGuiLight guiLight;
+    private final boolean ambientOcclusion;
+    private final JsonModelRenderType renderType;
     private List<JsonObject> itemTints = List.of();
 
-    private JsonBlockModel(Identifier modelId, int textureWidth, int textureHeight, Map<String, String> textures, List<JsonModelElement> elements, List<JsonItemModelOverride> overrides, JsonDisplayTransforms displayTransforms, boolean generatedItem, boolean builtInEntity) {
+    private JsonBlockModel(Identifier modelId, int textureWidth, int textureHeight, Map<String, String> textures, List<JsonModelElement> elements, List<JsonItemModelOverride> overrides, JsonDisplayTransforms displayTransforms, boolean generatedItem, boolean builtInEntity, JsonGuiLight guiLight, boolean ambientOcclusion, JsonModelRenderType renderType) {
         this.modelId = modelId;
         this.textureWidth = textureWidth;
         this.textureHeight = textureHeight;
@@ -43,14 +47,17 @@ public final class JsonBlockModel {
         this.displayTransforms = displayTransforms;
         this.generatedItem = generatedItem;
         this.builtInEntity = builtInEntity;
+        this.guiLight = guiLight;
+        this.ambientOcclusion = ambientOcclusion;
+        this.renderType = renderType;
     }
 
     public static JsonBlockModel fromJson(Identifier modelId, Reader reader, JsonBlockModelManager manager) {
         JsonObject root = new JsonParser().parse(reader).getAsJsonObject();
-        return fromJson(modelId, root, manager);
+        return fromJson(modelId, root, manager::loadModelById);
     }
 
-    private static JsonBlockModel fromJson(Identifier modelId, JsonObject root, JsonBlockModelManager manager) {
+    static JsonBlockModel fromJson(Identifier modelId, JsonObject root, Function<Identifier, Optional<JsonBlockModel>> modelLoader) {
         int textureWidth = DEFAULT_TEXTURE_SIZE;
         int textureHeight = DEFAULT_TEXTURE_SIZE;
         Map<String, String> textures = new HashMap<>();
@@ -59,10 +66,13 @@ public final class JsonBlockModel {
         JsonDisplayTransforms displayTransforms = JsonDisplayTransforms.EMPTY;
         boolean generatedItem = false;
         boolean builtInEntity = false;
+        JsonGuiLight guiLight = JsonGuiLight.SIDE;
+        boolean ambientOcclusion = true;
+        JsonModelRenderType renderType = null;
 
         if (root.has("parent")) {
             Identifier parentId = normalizeParentId(root.get("parent").getAsString());
-            Optional<JsonBlockModel> parent = manager.loadModelById(parentId);
+            Optional<JsonBlockModel> parent = modelLoader.apply(parentId);
             if (parent.isPresent()) {
                 JsonBlockModel parentModel = parent.get();
                 textureWidth = parentModel.textureWidth;
@@ -72,11 +82,15 @@ public final class JsonBlockModel {
                 displayTransforms = parentModel.displayTransforms;
                 generatedItem = parentModel.generatedItem;
                 builtInEntity = parentModel.builtInEntity;
+                guiLight = parentModel.guiLight;
+                ambientOcclusion = parentModel.ambientOcclusion;
+                renderType = parentModel.renderType;
             } else {
                 JsonBuiltinParent builtinParent = applyBuiltinParent(parentId, elements, displayTransforms);
                 displayTransforms = builtinParent.displayTransforms();
                 generatedItem = generatedItem || builtinParent.generatedItem();
                 builtInEntity = builtinParent.builtInEntity();
+                if (generatedItem) guiLight = JsonGuiLight.FRONT;
             }
         }
 
@@ -88,27 +102,27 @@ public final class JsonBlockModel {
 
         readTextures(root, textures);
 
-        if (!textures.containsKey("all")) {
-            for (JsonModelElement element : elements) {
-                for (JsonModelDirection direction : JsonModelDirection.values()) {
-                    JsonModelFace face = element.getFace(direction);
-                    if (face != null && "#all".equals(face.getTexture())) {
-                        String particle = textures.get("particle");
-                        if (particle != null) {
-                            textures.put("all", particle);
-                        }
-                        break;
-                    }
-                }
-            }
+        if (root.has("gui_light")) {
+            guiLight = JsonGuiLight.getByName(root.get("gui_light").getAsString());
+        }
+        if (root.has("ambientocclusion")) {
+            ambientOcclusion = root.get("ambientocclusion").getAsBoolean();
+        }
+        if (root.has("render_type")) {
+            renderType = JsonModelRenderType.getByName(root.get("render_type").getAsString());
         }
 
         if (root.has("elements") && root.get("elements").isJsonArray()) {
-            elements.clear();
+            List<JsonModelElement> declaredElements = new ArrayList<>();
             for (JsonElement jsonElement : root.getAsJsonArray("elements")) {
                 if (jsonElement.isJsonObject()) {
-                    elements.add(JsonModelElement.fromJson(jsonElement.getAsJsonObject()));
+                    declaredElements.add(JsonModelElement.fromJson(jsonElement.getAsJsonObject()));
                 }
+            }
+            // Vanilla inherits geometry when the child's element list is empty.
+            if (!declaredElements.isEmpty()) {
+                elements.clear();
+                elements.addAll(declaredElements);
             }
         }
 
@@ -135,19 +149,16 @@ public final class JsonBlockModel {
         }
 
         return new JsonBlockModel(modelId, textureWidth, textureHeight, textures, elements, overrides,
-                displayTransforms, generatedItem, builtInEntity && elements.isEmpty());
+                displayTransforms, generatedItem, builtInEntity && elements.isEmpty(), guiLight, ambientOcclusion, renderType);
     }
 
     private static Identifier normalizeParentId(String rawParent) {
-        if (rawParent.startsWith("builtin/")) {
-            return new Identifier("builtin", rawParent.substring("builtin/".length()));
+        Identifier id = new Identifier(rawParent);
+        if ("minecraft".equals(id.getNamespace()) && id.getPath().startsWith("builtin/")) {
+            return new Identifier("builtin", id.getPath().substring("builtin/".length()));
         }
-        Identifier parentId = new Identifier(rawParent);
-        String path = parentId.getPath();
-        if (path.indexOf('/') < 0) {
-            return new Identifier(parentId.getNamespace(), "block/" + path);
-        }
-        return parentId;
+        // JSON resource references are relative to models/, not models/block/.
+        return id;
     }
 
     private static void readTextures(JsonObject root, Map<String, String> textures) {
@@ -181,6 +192,9 @@ public final class JsonBlockModel {
     }
 
     private static JsonBuiltinParent applyBuiltinParent(Identifier parentId, List<JsonModelElement> elements, JsonDisplayTransforms displayTransforms) {
+        if (!"minecraft".equals(parentId.getNamespace()) && !"builtin".equals(parentId.getNamespace())) {
+            return new JsonBuiltinParent(displayTransforms, false, false);
+        }
         String path = parentId.getPath();
         if ("block/block".equals(path) || "block".equals(path)) {
             return new JsonBuiltinParent(JsonDisplayTransforms.blockDefaults(displayTransforms), false, false);
@@ -339,7 +353,7 @@ public final class JsonBlockModel {
     }
 
     public JsonBlockModel withItemTints(List<JsonObject> tints) {
-        JsonBlockModel result = new JsonBlockModel(modelId, textureWidth, textureHeight, textures, elements, overrides, displayTransforms, generatedItem, builtInEntity);
+        JsonBlockModel result = new JsonBlockModel(modelId, textureWidth, textureHeight, textures, elements, overrides, displayTransforms, generatedItem, builtInEntity, guiLight, ambientOcclusion, renderType);
         result.itemTints = List.copyOf(tints);
         return result;
     }
@@ -378,6 +392,22 @@ public final class JsonBlockModel {
 
     public boolean isBuiltInEntity() {
         return this.builtInEntity;
+    }
+
+    public JsonGuiLight getGuiLight() {
+        return this.guiLight;
+    }
+
+    public boolean hasAmbientOcclusion() {
+        return this.ambientOcclusion;
+    }
+
+    public JsonModelRenderType getRenderType() {
+        return this.renderType;
+    }
+
+    public int getTerrainRenderPass(int fallback) {
+        return this.renderType == null ? fallback : this.renderType.getTerrainPass();
     }
 
     public List<JsonItemModelOverride> getOverrides() {

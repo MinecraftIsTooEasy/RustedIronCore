@@ -12,6 +12,8 @@ ric.statement_countdown=本窗口将在%d秒后自动消失
 ric.gui.resourcepacks.info=MITE Resource Pack 1.6.4.zip资源包必须安装!
 ric.gui.resourcepacks.info.website.1=访问
 ric.gui.resourcepacks.info.website.2=获取更多信息
+gui.entity_tooltip.type=类型：%s
+entity.Player.name=玩家
 
 biome.ocean.name=海洋
 biome.plains.name=平原

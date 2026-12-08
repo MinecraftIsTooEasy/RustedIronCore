@@ -2,6 +2,7 @@ package moddedmite.rustedironcore.internal.event;
 
 import com.google.common.eventbus.EventBus;
 import com.google.common.eventbus.SubscriberExceptionHandler;
+import net.xiaoyu233.fml.reload.event.EntityRegisterEvent;
 
 import javax.annotation.Nonnull;
 import java.util.ArrayList;
@@ -45,16 +46,21 @@ public class BootstrapEventBus extends EventBus {
     @Override
     public void post(@Nonnull Object event) {
         synchronized (this) {
-            if (!bootstrapCompleted) {
+            // A lazily initialized EntityList still needs the normal namespace bindings when
+            // preloading is disabled and main entrypoints have already completed.
+            if (!bootstrapCompleted || event instanceof EntityRegisterEvent) {
                 for (Map.Entry<Class<?>, Function<Object, BootstrapRegistration<?, ?>>> entry : eventFactories.entrySet()) {
                     if (entry.getKey().isInstance(event)) {
+                        boolean collecting = !bootstrapCompleted;
                         BootstrapRegistration<?, ?> registration = entry.getValue().apply(event);
-                        capture(registration);
+                        if (collecting) capture(registration);
+                        else registration.markInitialListeners();
                         try {
                             super.post(registration.initialEvent());
                         } finally {
                             registration.posted();
                         }
+                        if (!collecting) registration.replay();
                         return;
                     }
                 }
@@ -68,13 +74,15 @@ public class BootstrapEventBus extends EventBus {
     }
 
     public <T> BootstrapRegistration<T, Object> registration(RegistrationPhase phase, T event) {
-        return registration(phase, event, () -> event, ignored -> {});
+        return registration(phase, event, () -> event, ignored -> {
+        });
     }
 
     public <T> BootstrapRegistration<T, Object> registration(RegistrationPhase phase, T event,
-                                                            Supplier<T> factory, Consumer<T> applyResult) {
+                                                             Supplier<T> factory, Consumer<T> applyResult) {
         return new BootstrapRegistration<>(phase, event, factory, this::listenerSnapshot,
-                this::dispatchMissed, applyResult, () -> {});
+                this::dispatchMissed, applyResult, () -> {
+        });
     }
 
     public synchronized void capture(BootstrapRegistration<?, ?> registration) {

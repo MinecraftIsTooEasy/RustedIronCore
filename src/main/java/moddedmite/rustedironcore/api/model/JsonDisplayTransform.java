@@ -19,17 +19,23 @@ public final class JsonDisplayTransform {
 
     public static JsonDisplayTransform fromJson(JsonObject object) {
         float[] rotation = object.has("rotation") && object.get("rotation").isJsonArray()
-                ? parseTransformVector(object.getAsJsonArray("rotation"), 0.0F, 0.0F, 0.0F)
+                ? parseTransformVector(object.getAsJsonArray("rotation"))
                 : new float[]{0.0F, 0.0F, 0.0F};
         float[] translation = object.has("translation") && object.get("translation").isJsonArray()
-                ? parseTransformVector(object.getAsJsonArray("translation"), 0.0F, 0.0F, 0.0F)
+                ? parseTransformVector(object.getAsJsonArray("translation"))
                 : new float[]{0.0F, 0.0F, 0.0F};
         float[] scale = object.has("scale") && object.get("scale").isJsonArray()
-                ? parseTransformVector(object.getAsJsonArray("scale"), 1.0F, 1.0F, 1.0F)
+                ? parseTransformVector(object.getAsJsonArray("scale"))
                 : new float[]{1.0F, 1.0F, 1.0F};
         float[] rightRotation = object.has("right_rotation") && object.get("right_rotation").isJsonArray()
-                ? parseTransformVector(object.getAsJsonArray("right_rotation"), 0.0F, 0.0F, 0.0F)
+                ? parseTransformVector(object.getAsJsonArray("right_rotation"))
                 : new float[]{0.0F, 0.0F, 0.0F};
+        for (int axis = 0; axis < 3; axis++) {
+            // ItemTransform clamps translation after dividing by 16; RIC keeps
+            // JSON pixel units until the transform is applied.
+            translation[axis] = Math.max(-80.0F, Math.min(80.0F, translation[axis]));
+            scale[axis] = Math.max(-4.0F, Math.min(4.0F, scale[axis]));
+        }
         return new JsonDisplayTransform(rotation, translation, scale, rightRotation);
     }
 
@@ -60,9 +66,9 @@ public final class JsonDisplayTransform {
         return this.rightRotation;
     }
 
-    private static float[] parseTransformVector(JsonArray array, float x, float y, float z) {
-        if (array == null || array.size() < 3) {
-            return new float[]{x, y, z};
+    private static float[] parseTransformVector(JsonArray array) {
+        if (array.size() != 3) {
+            throw new IllegalArgumentException("Expected 3 display transform values, got " + array.size());
         }
         return new float[]{array.get(0).getAsFloat(), array.get(1).getAsFloat(), array.get(2).getAsFloat()};
     }

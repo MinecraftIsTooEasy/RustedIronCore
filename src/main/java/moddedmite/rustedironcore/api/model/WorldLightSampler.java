@@ -3,8 +3,10 @@ package moddedmite.rustedironcore.api.model;
 import net.minecraft.Block;
 import net.minecraft.IBlockAccess;
 
-/** Samples MITE's packed world light for JSON model faces. */
-final class WorldLightSampler {
+/**
+ * Samples MITE's packed world light for JSON model faces.
+ */
+final class WorldLightSampler implements AmbientOcclusionAccess {
 
     private static final int BLOCK_LIGHT_MASK = 0x0000F0;
     private static final int SKY_LIGHT_MASK = 0xF00000;
@@ -16,6 +18,7 @@ final class WorldLightSampler {
     private final int y;
     private final int z;
     private final int interiorBrightness;
+    private final AmbientOcclusionFace ambientFace = new AmbientOcclusionFace();
 
     WorldLightSampler(IBlockAccess blockAccess, Block block, int x, int y, int z) {
         this.blockAccess = blockAccess;
@@ -39,6 +42,39 @@ final class WorldLightSampler {
             case WEST -> this.sample(this.x - 1, this.y, this.z);
             case EAST -> this.sample(this.x + 1, this.y, this.z);
         };
+    }
+
+    AmbientOcclusionFace sampleAmbientFace(double[][] vertices, JsonModelDirection facing) {
+        this.ambientFace.calculate(this, vertices, facing, this.x, this.y, this.z);
+        return this.ambientFace;
+    }
+
+    @Override
+    public int getLightColor(int x, int y, int z) {
+        return this.sample(x, y, z);
+    }
+
+    @Override
+    public float getShadeBrightness(int x, int y, int z) {
+        return this.block.getAmbientOcclusionLightValue(this.blockAccess, x, y, z);
+    }
+
+    @Override
+    public boolean isViewBlocking(int x, int y, int z) {
+        int id = this.blockAccess.getBlockId(x, y, z);
+        return Block.lightOpacity[id] != 0 && this.isSolidRender(x, y, z);
+    }
+
+    @Override
+    public boolean isSolidRender(int x, int y, int z) {
+        Block neighbor = Block.blocksList[this.blockAccess.getBlockId(x, y, z)];
+        return neighbor != null && neighbor.isOpaqueStandardFormCube(this.blockAccess, x, y, z);
+    }
+
+    @Override
+    public boolean isCollisionShapeFullBlock(int x, int y, int z) {
+        Block neighbor = Block.blocksList[this.blockAccess.getBlockId(x, y, z)];
+        return neighbor != null && neighbor.isSolidStandardFormCube(this.blockAccess.getBlockMetadata(x, y, z));
     }
 
     private int sampleInterior() {

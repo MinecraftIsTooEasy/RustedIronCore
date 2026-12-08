@@ -39,6 +39,10 @@ configurations {
         canBeConsumed = false
         canBeResolved = true
     }
+    modelRuntimeBundle {
+        canBeConsumed = false
+        canBeResolved = true
+    }
 }
 
 configurations.matching { it.name in ["apiElements", "runtimeElements"] }.configureEach {
@@ -59,6 +63,10 @@ dependencies {
     // Minecraft 1.21.1 uses Brigadier 1.3.10; MITE 1.6.4 does not provide it.
     implementation "com.mojang:brigadier:1.3.10"
     brigadierBundle "com.mojang:brigadier:1.3.10"
+    // Execute Blockbench's actual MIT-licensed MolangJS parser, including its
+    // complete math/easing and variable semantics, inside a Java runtime.
+    implementation "org.mozilla:rhino:1.8.1"
+    modelRuntimeBundle "org.mozilla:rhino:1.8.1"
 
     fml "com.github.MinecraftIsTooEasy:FishModLoader:3.4.2"
     implementation "com.github.MinecraftIsTooEasy:FishModLoader:3.4.2"
@@ -70,7 +78,11 @@ dependencies {
     localRuntime "com.google.code.gson:gson:2.11.0"
     localRuntime("com.github.MinecraftIsTooEasy:EMI:1.1.25") { transitive = false }
     localRuntime "com.github.MinecraftIsTooEasy:ModMenu:10.1.1"
-    localRuntime "org.moddedmite:modern-mite:3.7.8"
+    localRuntime "org.moddedmite:modern-mite:3.8.3"
+
+    if (file('src/test/java').isDirectory() && project.hasProperty('fontCompatibilityMod')) {
+        testRuntimeOnly("com.github.MinecraftIsTooEasy:Conditional-Mixin:0.6.4") { transitive = false }
+    }
 }
 
 def fmlResolvedFile = configurations.fml.singleFile
@@ -117,6 +129,13 @@ tasks.withType(JavaCompile).configureEach {
     options.release = 17
 }
 
+tasks.withType(Javadoc).configureEach {
+    options.encoding = 'UTF-8'
+    options.charSet = 'UTF-8'
+    options.docEncoding = 'UTF-8'
+    options.tags = ['reason:a:Reason:']
+}
+
 java {
     // Loom automatically attaches sourcesJar to remapSourcesJar and the build lifecycle when it is present.
     // Remove this line only when source artifacts should not be generated.
@@ -126,19 +145,69 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
-// tasks.register('testBootstrapEventBus', JavaExec) {
-//     dependsOn testClasses
-//     classpath = sourceSets.test.runtimeClasspath
-//     mainClass = 'moddedmite.rustedironcore.internal.event.BootstrapEventBusTest'
-// }
-//
-// check.dependsOn testBootstrapEventBus
+// Optional local checks: ignored test sources are not required by build/check.
+if (file('src/test/java').isDirectory()) {
+    tasks.register('testBootstrapEventBus', JavaExec) {
+        dependsOn testClasses
+        workingDir = layout.buildDirectory.get().asFile
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = 'moddedmite.rustedironcore.internal.event.BootstrapEventBusTest'
+    }
+
+    // Run the actual client Mixin transformer, then exit before any game window is created.
+    tasks.register('testFontMixins', JavaExec) {
+        dependsOn testClasses
+        def probeDirectory = layout.buildDirectory.dir(project.hasProperty('fontCompatibilityMod')
+                ? 'font-mixin-probe/bgs' : 'font-mixin-probe/native')
+        workingDir = probeDirectory.get().asFile
+        doFirst { probeDirectory.get().asFile.mkdirs() }
+        classpath = sourceSets.test.runtimeClasspath
+        if (project.hasProperty('fontCompatibilityMod')) {
+            classpath += files(project.property('fontCompatibilityMod'))
+        }
+        mainClass = 'moddedmite.rustedironcore.internal.client.chat.FontRendererMixinProbe'
+        systemProperty 'java.awt.headless', 'true'
+        systemProperty 'fabric.development', 'true'
+        systemProperty 'fabric.classPathGroups', sourceSets.main.output.files.collect { it.absolutePath }.join(File.pathSeparator)
+        def minecraftJar = project.findProperty('fontProbeMinecraft')
+                ?: new File(gradle.gradleUserHomeDir, "caches/fml-loom/${project.minecraft_version}/minecraft-merged.jar")
+        systemProperty 'minecraft.path', file(minecraftJar).absolutePath
+        systemProperty 'ric.fontProbe.expectBgs', project.hasProperty('fontCompatibilityMod').toString()
+    }
+
+    tasks.register('testJsonModels', JavaExec) {
+        dependsOn testClasses
+        workingDir = layout.buildDirectory.get().asFile
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = 'moddedmite.rustedironcore.api.model.JsonBlockModelTest'
+        if (project.hasProperty('jsonModelCorpus')) args file(project.property('jsonModelCorpus')).absolutePath
+    }
+
+    tasks.register('testBlockbenchModels', JavaExec) {
+        dependsOn testClasses
+        workingDir = layout.buildDirectory.get().asFile
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = 'moddedmite.rustedironcore.api.model.BlockbenchModelTest'
+        if (project.hasProperty('blockbenchModelCorpus')) args file(project.property('blockbenchModelCorpus')).absolutePath
+    }
+
+    tasks.register('testModelRendering', JavaExec) {
+        dependsOn testClasses
+        workingDir = layout.buildDirectory.get().asFile
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = 'moddedmite.rustedironcore.internal.client.render.TransparencyPipelineTest'
+        if (project.hasProperty('modelRenderNatives')) {
+            systemProperty 'org.lwjgl.librarypath', file(project.property('modelRenderNatives')).absolutePath
+        }
+    }
+}
 
 jar {
     inputs.property "archivesName", project.base.archivesName
 
     from {
         configurations.brigadierBundle.collect { zipTree(it) }
+        configurations.modelRuntimeBundle.collect { zipTree(it) }
     }
     exclude "META-INF/MANIFEST.MF", "META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA"
 

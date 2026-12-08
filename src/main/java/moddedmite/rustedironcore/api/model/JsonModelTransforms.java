@@ -4,7 +4,9 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import org.lwjgl.opengl.GL11;
 
-/** Applies and reverses the resolved {@code display} transform of a JSON model. */
+/**
+ * Applies and reverses the resolved {@code display} transform of a JSON model.
+ */
 @Environment(EnvType.CLIENT)
 public final class JsonModelTransforms {
 
@@ -13,14 +15,15 @@ public final class JsonModelTransforms {
     public static void apply(JsonBlockModel model, JsonModelDisplayContext context) {
         JsonDisplayTransform transform = model.getDisplayTransform(context);
         if (transform == null) {
-            applyDefaultTransform(context);
             return;
         }
 
         apply(transform);
     }
 
-    /** Applies a resolved transform, including the standard fallback parent transforms. */
+    /**
+     * Applies a resolved transform, including the standard fallback parent transforms.
+     */
     public static void apply(JsonDisplayTransform transform) {
         float[] translation = transform.getTranslation();
         GL11.glTranslatef(
@@ -36,11 +39,12 @@ public final class JsonModelTransforms {
         applyRotation(transform.getRightRotation());
     }
 
-    /** Applies the exact inverse of {@link #apply(JsonBlockModel, JsonModelDisplayContext)}. */
+    /**
+     * Applies the exact inverse of {@link #apply(JsonBlockModel, JsonModelDisplayContext)}.
+     */
     public static void applyInverse(JsonBlockModel model, JsonModelDisplayContext context) {
         JsonDisplayTransform transform = model.getDisplayTransform(context);
         if (transform == null) {
-            applyInverseDefaultTransform(context);
             return;
         }
 
@@ -58,22 +62,6 @@ public final class JsonModelTransforms {
                 -translation[0] * PIXEL_SCALE,
                 -translation[1] * PIXEL_SCALE,
                 -translation[2] * PIXEL_SCALE);
-    }
-
-    private static void applyDefaultTransform(JsonModelDisplayContext context) {
-        if (context == JsonModelDisplayContext.GUI) {
-            GL11.glRotatef(30.0F, 1.0F, 0.0F, 0.0F);
-            GL11.glRotatef(45.0F, 0.0F, 1.0F, 0.0F);
-            GL11.glScalef(0.625F, 0.625F, 0.625F);
-        }
-    }
-
-    private static void applyInverseDefaultTransform(JsonModelDisplayContext context) {
-        if (context == JsonModelDisplayContext.GUI) {
-            GL11.glScalef(1.6F, 1.6F, 1.6F);
-            GL11.glRotatef(-45.0F, 0.0F, 1.0F, 0.0F);
-            GL11.glRotatef(-30.0F, 1.0F, 0.0F, 0.0F);
-        }
     }
 
     private static void applyRotation(float[] rotation) {

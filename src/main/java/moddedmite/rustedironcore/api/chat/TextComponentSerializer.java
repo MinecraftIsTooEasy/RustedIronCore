@@ -8,6 +8,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
+import moddedmite.rustedironcore.internal.chat.LegacyHoverEvent;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -182,6 +183,7 @@ public final class TextComponentSerializer {
         }
         JsonElement contents = object.has("contents") ? object.get("contents") : object.get("value");
         if (contents == null) throw new JsonParseException("hoverEvent requires contents");
+        if (!object.has("contents")) contents = LegacyHoverEvent.contents(action, contents);
         return new TextHoverEvent(action, contents);
     }
 
@@ -213,8 +215,10 @@ public final class TextComponentSerializer {
             object.addProperty("interpret", nbt.interpret());
             nbt.separator().ifPresent(separator -> object.add("separator", toJsonElement(separator)));
             if (nbt.source() instanceof TextComponent.BlockData block) object.addProperty("block", block.position());
-            else if (nbt.source() instanceof TextComponent.EntityData entity) object.addProperty("entity", entity.selector());
-            else if (nbt.source() instanceof TextComponent.StorageData storage) object.addProperty("storage", storage.id());
+            else if (nbt.source() instanceof TextComponent.EntityData entity)
+                object.addProperty("entity", entity.selector());
+            else if (nbt.source() instanceof TextComponent.StorageData storage)
+                object.addProperty("storage", storage.id());
         }
     }
 

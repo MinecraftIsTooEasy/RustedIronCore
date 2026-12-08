@@ -10,15 +10,14 @@ import moddedmite.rustedironcore.internal.client.chat.ChatInteractionHit;
 import moddedmite.rustedironcore.internal.client.chat.ChatInteractionSpan;
 import moddedmite.rustedironcore.internal.client.chat.ChatGuiAccess;
 import moddedmite.rustedironcore.internal.client.chat.ChatLineAccess;
-import moddedmite.rustedironcore.internal.client.chat.ChatInteractionRenderer;
 import moddedmite.rustedironcore.internal.client.chat.MiteTextComponentAdapter;
+import moddedmite.rustedironcore.internal.client.chat.TextLineSplitter;
 import net.minecraft.ChatLine;
 import net.minecraft.ChatMessageComponent;
 import net.minecraft.GuiNewChat;
 import net.minecraft.MathHelper;
 import net.minecraft.Minecraft;
 import net.minecraft.ScaledResolution;
-import org.lwjgl.input.Mouse;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -145,37 +144,15 @@ public abstract class GuiNewChatMixin implements ChatGuiAccess {
         this.ric$pendingLineInteractionSpans = null;
     }
 
-    @Inject(method = "drawChat", at = @At("RETURN"))
-    private void highlightHoveredClickSpan(int updateCounter, CallbackInfo ci) {
-        if (!this.getChatOpen() || this.mc.gameSettings.gui_mode != 0 || this.mc.gameSettings.chatVisibility == 2) {
-            return;
-        }
-
-        ScaledResolution resolution = new ScaledResolution(this.mc.gameSettings, this.mc.displayWidth, this.mc.displayHeight);
-        int mouseX = Mouse.getX() * resolution.getScaledWidth() / this.mc.displayWidth;
-        int mouseY = resolution.getScaledHeight()
-                - Mouse.getY() * resolution.getScaledHeight() / this.mc.displayHeight - 1;
-        ChatInteractionHit hit = this.ric$getInteractionAt(mouseX, mouseY);
-        if (hit == null) {
-            return;
-        }
-
-        if (hit.span().clickEvent() != null) {
-            ChatLine line = this.field_96134_d.get(hit.lineIndex());
-            ChatInteractionRenderer.renderClickHighlight(this.mc.fontRenderer, line.getChatLineString(), hit.span(),
-                    hit.lineIndex() - this.field_73768_d, this.func_96131_h());
-        }
-    }
-
     @Override
     public ChatInteractionHit ric$getInteractionAt(int mouseX, int mouseY) {
         if (!this.getChatOpen() || this.mc.gameSettings.gui_mode != 0 || this.mc.gameSettings.chatVisibility == 2) {
             return null;
         }
 
-        ScaledResolution resolution = new ScaledResolution(this.mc.gameSettings, this.mc.displayWidth, this.mc.displayHeight);
         float chatScale = this.func_96131_h();
         int chatX = MathHelper.floor_float((mouseX - 2.0F) / chatScale);
+        ScaledResolution resolution = new ScaledResolution(this.mc.gameSettings, this.mc.displayWidth, this.mc.displayHeight);
         float mouseYFromBottom = resolution.getScaledHeight() - mouseY;
         int chatY = MathHelper.floor_float((mouseYFromBottom - 28.0F) / chatScale - 18.0F);
         if (chatX < 0 || chatY < 0) {
@@ -194,8 +171,9 @@ public abstract class GuiNewChatMixin implements ChatGuiAccess {
             return null;
         }
         ChatLine line = this.field_96134_d.get(lineIndex);
-        String prefix = this.mc.fontRenderer.trimStringToWidth(line.getChatLineString(), chatX);
-        int characterIndex = LegacyTextFormatting.strip(prefix).length();
+        String text = line.getChatLineString();
+        if (!this.mc.gameSettings.chatColours) text = LegacyTextFormatting.strip(text);
+        int characterIndex = new TextLineSplitter(this.mc.fontRenderer::getStringWidth).characterIndexAtWidth(text, chatX);
         ChatInteractionSpan span = ((ChatLineAccess) line).ric$getInteractionSpan(characterIndex);
         return span == null ? null : new ChatInteractionHit(lineIndex, span);
     }

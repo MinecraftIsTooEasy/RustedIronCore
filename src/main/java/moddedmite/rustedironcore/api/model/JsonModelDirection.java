@@ -1,6 +1,7 @@
 package moddedmite.rustedironcore.api.model;
 
 public enum JsonModelDirection {
+
     DOWN(0),
     UP(1),
     NORTH(2),
@@ -16,6 +17,18 @@ public enum JsonModelDirection {
 
     public int getSide() {
         return this.side;
+    }
+
+    public int getStepX() {
+        return this == WEST ? -1 : this == EAST ? 1 : 0;
+    }
+
+    public int getStepY() {
+        return this == DOWN ? -1 : this == UP ? 1 : 0;
+    }
+
+    public int getStepZ() {
+        return this == NORTH ? -1 : this == SOUTH ? 1 : 0;
     }
 
     public static JsonModelDirection fromName(String name) {

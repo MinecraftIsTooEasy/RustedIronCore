@@ -11,9 +11,11 @@ import moddedmite.rustedironcore.internal.network.packets.C2SRequestChatSuggesti
 import moddedmite.rustedironcore.internal.network.packets.S2CChatSuggestions;
 import moddedmite.rustedironcore.internal.network.packets.S2CAdvancements;
 import moddedmite.rustedironcore.internal.network.packets.C2SRequestAdvancements;
+import moddedmite.rustedironcore.internal.network.packets.S2CInteractionSpawn;
 import net.minecraft.ResourceLocation;
 
 public class Packets {
+
     public static final String CompactID = "RIC";
     public static final ResourceLocation OpenGuiTips = new ResourceLocation(CompactID, "open_gui_tips");
     public static final ResourceLocation SyncTradeRecipe = new ResourceLocation(CompactID, "sync_trade_recipe");
@@ -30,6 +32,7 @@ public class Packets {
     }
 
     public static void registerClientReaders() {
+        PacketReader.registerClientPacketReader(S2CInteractionSpawn.CHANNEL, S2CInteractionSpawn::new);
         PacketReader.registerClientPacketReader(S2CAdvancements.CHANNEL, S2CAdvancements::new);
         PacketReader.registerClientPacketReader(UpdateNutrition, S2CUpdateNutrition::new);
         PacketReader.registerClientPacketReader(SyncNutritionLimit, S2CSyncNutritionLimit::new);

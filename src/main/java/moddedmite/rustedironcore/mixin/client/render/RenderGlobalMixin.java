@@ -1,19 +1,63 @@
 package moddedmite.rustedironcore.mixin.client.render;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import moddedmite.rustedironcore.internal.client.render.TransparencyPipeline;
+import moddedmite.rustedironcore.internal.client.render.OutlinePipeline;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL14;
+
 import net.minecraft.AxisAlignedBB;
 import net.minecraft.Block;
 import net.minecraft.EntityPlayer;
 import net.minecraft.RaycastCollision;
 import net.minecraft.RenderGlobal;
 import net.minecraft.WorldClient;
+import net.minecraft.WorldRenderer;
+import moddedmite.rustedironcore.internal.client.render.TerrainRenderAccess;
+import moddedmite.rustedironcore.internal.client.render.TerrainSectionAccess;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.gen.Invoker;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(RenderGlobal.class)
-public abstract class RenderGlobalMixin {
+public abstract class RenderGlobalMixin implements TerrainRenderAccess {
+
+    @Shadow
+    private WorldRenderer[] sortedWorldRenderers;
+    @Shadow
+    private boolean occlusionEnabled;
+
+    @Override
+    public WorldRenderer[] ric$getSortedSections() {
+        return this.sortedWorldRenderers;
+    }
+
+    @Override
+    public boolean ric$isOcclusionEnabled() {
+        return this.occlusionEnabled;
+    }
+
+    @Inject(method = {"setWorldAndLoadRenderers", "deleteAllDisplayLists"}, at = @At("HEAD"))
+    private void releaseTerrainBuffers(CallbackInfo ci) {
+        TransparencyPipeline.close();
+        OutlinePipeline.close();
+        if (this.sortedWorldRenderers != null) for (WorldRenderer renderer : this.sortedWorldRenderers) {
+            ((TerrainSectionAccess) (Object) renderer).ric$getTerrainSection().close();
+        }
+    }
+
+    @WrapOperation(method = {"renderClouds(F)V", "renderCloudsFancy(F)V", "renderCloudSide(FIDDZZ)V"}, at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL11;glBlendFunc(II)V", remap = false))
+    private void accumulateCloudAlpha(int source, int destination, Operation<Void> original) {
+        // renderCloudSide is recorded in MITE's reusable cloud display lists.
+        if (source == GL11.GL_SRC_ALPHA && destination == GL11.GL_ONE_MINUS_SRC_ALPHA)
+            GL14.glBlendFuncSeparate(source, destination, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        else original.call(source, destination);
+    }
 
     @Shadow
     private WorldClient theWorld;

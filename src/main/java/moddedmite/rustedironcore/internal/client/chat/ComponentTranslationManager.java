@@ -54,6 +54,7 @@ public final class ComponentTranslationManager implements ResourceManagerReloadL
     }
 
     private synchronized void reload(ResourceManager resourceManager, String language) {
+        HoverEventTooltips.clear();
         Map<String, TextComponent> loaded = new HashMap<>();
         List<String> languages = language.equals("en_us") ? List.of("en_us") : List.of("en_us", language);
         for (String languageCode : languages) {

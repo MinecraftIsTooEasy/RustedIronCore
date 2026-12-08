@@ -7,6 +7,7 @@ import net.minecraft.EntityList;
 import net.minecraft.EntityPlayer;
 import net.minecraft.EntityLightningBolt;
 import net.minecraft.EntityFishHook;
+import moddedmite.rustedironcore.api.entity.Interaction;
 import net.minecraft.Potion;
 
 import java.util.HashMap;
@@ -14,7 +15,9 @@ import java.util.Map;
 import java.util.Locale;
 import java.util.function.Predicate;
 
-/** Registry aliases and explicit adapters for content supplied by extension mods. */
+/**
+ * Registry aliases and explicit adapters for content supplied by extension mods.
+ */
 public class AdvancementAdapters {
 
     private static final Map<String, Predicate<Entity>> ENTITY_TYPES = new HashMap<>();
@@ -40,16 +43,22 @@ public class AdvancementAdapters {
 
     public static boolean entityType(String id, Entity entity) {
         if (entity == null) return false;
-        if (id.startsWith("#")) return AdvancementTags.matches("entity_type", id.substring(1), member -> entityType(member, entity));
+        if (id.startsWith("#"))
+            return AdvancementTags.matches("entity_type", id.substring(1), member -> entityType(member, entity));
         id = AdvancementJson.id(id).toString();
         Predicate<Entity> adapter = ENTITY_TYPES.get(id);
         if (adapter != null) return adapter.test(entity);
         if (!id.startsWith("minecraft:")) return false;
         if (id.equals("minecraft:player")) return entity instanceof EntityPlayer;
+        if (id.equals("minecraft:interaction")) return entity instanceof Interaction;
         if (id.equals("minecraft:lightning_bolt")) return entity instanceof EntityLightningBolt;
         if (id.equals("minecraft:fishing_bobber")) return entity instanceof EntityFishHook;
         String legacy = EntityList.getEntityString(entity);
         if (legacy == null) return false;
+        return id.equals(entityTypeId(legacy));
+    }
+
+    public static String entityTypeId(String legacy) {
         String path = switch (legacy) {
             case "PigZombie" -> "zombified_piglin";
             case "EntityHorse" -> "horse";
@@ -61,14 +70,23 @@ public class AdvancementAdapters {
             case "WitherBoss" -> "wither";
             case "EnderCrystal" -> "end_crystal";
             case "MinecartRideable" -> "minecart";
+            case "MinecartChest" -> "chest_minecart";
+            case "MinecartFurnace" -> "furnace_minecart";
+            case "MinecartTNT" -> "tnt_minecart";
+            case "MinecartHopper" -> "hopper_minecart";
+            case "MinecartSpawner" -> "spawner_minecart";
+            case "LeashKnot" -> "leash_knot";
+            case "EyeOfEnderSignal" -> "eye_of_ender";
+            case "FallingSand" -> "falling_block";
+            case "FireworksRocketEntity" -> "firework_rocket";
             case "ThrownPotion" -> "potion";
             case "ThrownEnderpearl" -> "ender_pearl";
             case "XPOrb" -> "experience_orb";
-            case "XPBottle" -> "experience_bottle";
+            case "XPBottle", "ThrownExpBottle" -> "experience_bottle";
             case "PrimedTnt" -> "tnt";
             default -> legacy.replaceAll("([a-z0-9])([A-Z])", "$1_$2").toLowerCase(Locale.ROOT);
         };
-        return id.equals("minecraft:" + path);
+        return "minecraft:" + path;
     }
 
     public static Enchantment enchantment(String id) {
@@ -135,7 +153,8 @@ public class AdvancementAdapters {
     }
 
     public static boolean biome(String id, BiomeGenBase biome) {
-        if (id.startsWith("#")) return AdvancementTags.matches("worldgen/biome", id.substring(1), member -> biome(member, biome));
+        if (id.startsWith("#"))
+            return AdvancementTags.matches("worldgen/biome", id.substring(1), member -> biome(member, biome));
         id = AdvancementJson.id(id).toString();
         Predicate<BiomeGenBase> adapter = BIOMES.get(id);
         if (adapter != null) return adapter.test(biome);

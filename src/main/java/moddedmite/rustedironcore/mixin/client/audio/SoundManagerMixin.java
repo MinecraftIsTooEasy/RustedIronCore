@@ -3,6 +3,8 @@ package moddedmite.rustedironcore.mixin.client.audio;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import moddedmite.rustedironcore.api.sound.ResourceSoundPlayer;
+import moddedmite.rustedironcore.api.sound.ResourceSoundAccess;
+import moddedmite.rustedironcore.api.sound.ResourceSoundInstance;
 import moddedmite.rustedironcore.api.sound.JsonSoundEvents;
 import moddedmite.rustedironcore.api.sound.SoundEvents;
 import moddedmite.rustedironcore.internal.client.hud.ClientHud;
@@ -22,8 +24,11 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import paulscode.sound.SoundSystem;
 
+import java.util.Set;
+import java.util.UUID;
+
 @Mixin(SoundManager.class)
-public abstract class SoundManagerMixin {
+public abstract class SoundManagerMixin implements ResourceSoundAccess {
 
     @Shadow
     private boolean loaded;
@@ -34,6 +39,24 @@ public abstract class SoundManagerMixin {
     @Shadow
     @Final
     private GameSettings options;
+
+    @Shadow
+    @Final
+    private Set<String> playingSounds;
+
+    @Override
+    public ResourceSoundInstance ric$playInstance(SoundPoolEntry entry, float x, float y, float z,
+                                                  float volume, float pitch, boolean relative) {
+        if (!loaded || SoundManager.muted || options.soundVolume == 0 || volume <= 0) return null;
+        String name = "ric.resource." + UUID.randomUUID();
+        sndSystem.newSource(volume > 1, name, entry.getSoundUrl(), entry.getSoundName(), false,
+                x, y, z, relative ? 0 : 2, relative ? 0 : 16 * Math.max(1, volume));
+        sndSystem.setPitch(name, pitch);
+        sndSystem.setVolume(name, Math.min(1, volume) * options.soundVolume);
+        sndSystem.play(name);
+        playingSounds.add(name);
+        return new ResourceSoundInstance(sndSystem, name, pitch, () -> playingSounds.remove(name));
+    }
 
     @Shadow
     private int ticksBeforeMusic;
@@ -59,25 +82,29 @@ public abstract class SoundManagerMixin {
     @Inject(method = "playSound(Ljava/lang/String;FFFFF)V", at = @At("HEAD"), cancellable = true)
     private void playWorldEvent(String name, float x, float y, float z, float volume, float pitch, CallbackInfo ci) {
         JsonSoundEvents.Selection selected = ric$selectEvent(name, ci);
-        if (selected != null) playSound(ric$resourceName(selected), x, y, z, volume * selected.volume(), pitch * selected.pitch());
+        if (selected != null)
+            playSound(ric$resourceName(selected), x, y, z, volume * selected.volume(), pitch * selected.pitch());
     }
 
     @Inject(method = "playLongDistanceSound(Ljava/lang/String;FFFFF)V", at = @At("HEAD"), cancellable = true)
     private void playDistantEvent(String name, float x, float y, float z, float volume, float pitch, CallbackInfo ci) {
         JsonSoundEvents.Selection selected = ric$selectEvent(name, ci);
-        if (selected != null) playLongDistanceSound(ric$resourceName(selected), x, y, z, volume * selected.volume(), pitch * selected.pitch());
+        if (selected != null)
+            playLongDistanceSound(ric$resourceName(selected), x, y, z, volume * selected.volume(), pitch * selected.pitch());
     }
 
     @Inject(method = "playSoundFX(Ljava/lang/String;FF)V", at = @At("HEAD"), cancellable = true)
     private void playInterfaceEvent(String name, float volume, float pitch, CallbackInfo ci) {
         JsonSoundEvents.Selection selected = ric$selectEvent(name, ci);
-        if (selected != null) playSoundFX(ric$resourceName(selected), volume * selected.volume(), pitch * selected.pitch());
+        if (selected != null)
+            playSoundFX(ric$resourceName(selected), volume * selected.volume(), pitch * selected.pitch());
     }
 
     @Inject(method = "playEntitySound(Ljava/lang/String;Lnet/minecraft/Entity;FFZ)V", at = @At("HEAD"), cancellable = true)
     private void playEntityEvent(String name, Entity entity, float volume, float pitch, boolean loop, CallbackInfo ci) {
         JsonSoundEvents.Selection selected = ric$selectEvent(name, ci);
-        if (selected != null) playEntitySound(ric$resourceName(selected), entity, volume * selected.volume(), pitch * selected.pitch(), loop);
+        if (selected != null)
+            playEntitySound(ric$resourceName(selected), entity, volume * selected.volume(), pitch * selected.pitch(), loop);
     }
 
     @Unique

@@ -23,6 +23,16 @@ public final class JsonDisplayTransforms {
                 transforms.put(context, JsonDisplayTransform.fromJson(object.getAsJsonObject(key)));
             }
         }
+        // ItemTransforms resolves omitted left-hand transforms against the
+        // right-hand entry in the same display object before inheriting a parent.
+        if (object.has("firstperson_righthand") && !object.has("firstperson_lefthand")) {
+            transforms.put(JsonModelDisplayContext.FIRST_PERSON_LEFT_HAND,
+                    transforms.get(JsonModelDisplayContext.FIRST_PERSON_RIGHT_HAND));
+        }
+        if (object.has("thirdperson_righthand") && !object.has("thirdperson_lefthand")) {
+            transforms.put(JsonModelDisplayContext.THIRD_PERSON_LEFT_HAND,
+                    transforms.get(JsonModelDisplayContext.THIRD_PERSON_RIGHT_HAND));
+        }
         return new JsonDisplayTransforms(transforms);
     }
 
@@ -72,6 +82,6 @@ public final class JsonDisplayTransforms {
         if (context == JsonModelDisplayContext.THIRD_PERSON_LEFT_HAND) {
             return this.transforms.get(JsonModelDisplayContext.THIRD_PERSON_RIGHT_HAND);
         }
-        return context == JsonModelDisplayContext.GROUND ? null : this.transforms.get(JsonModelDisplayContext.FIXED);
+        return null;
     }
 }
