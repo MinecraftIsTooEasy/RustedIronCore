@@ -197,6 +197,7 @@
     "world.GenLayerHillsMixin",
     "world.WorldChunkManagerMixin",
     "world.WorldInfoSharedMixin",
+    "world.WorldMixin",
     "world.WorldProviderUnderworldMixin",
     "world.WorldServerMixin",
     "world.decoration.WorldGenDungeonsMixin",

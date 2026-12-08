@@ -57,3 +57,4 @@ commands.ric.advancement.changed=为 %2$s 名玩家修改了 %1$s 项条件
 ric.energy.name=RustedEnergy
 ric.energy.unit=RE
 ric.tooltip.energy=RustedEnergy：%s / %s %s
+commands.ricmultiblock.usage=/ricmultiblock <list|patterns|at [x y z]|check <patternId> [x y z] [any|mirrored|north|south|east|west]|stats>

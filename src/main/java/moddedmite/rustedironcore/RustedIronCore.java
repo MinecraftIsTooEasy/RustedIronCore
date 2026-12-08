@@ -12,6 +12,7 @@ import moddedmite.rustedironcore.internal.event.listeners.DimensionRegistry;
 import moddedmite.rustedironcore.internal.event.listeners.ModelEntityRegistry;
 import moddedmite.rustedironcore.internal.event.listeners.PlayerEventListener;
 import moddedmite.rustedironcore.internal.event.listeners.TickListener;
+import moddedmite.rustedironcore.internal.multiblock.MultiblockTrackerImpl;
 import moddedmite.rustedironcore.internal.network.Packets;
 import moddedmite.rustedironcore.network.Network;
 import net.fabricmc.api.ModInitializer;
@@ -59,6 +60,7 @@ public class RustedIronCore implements ModInitializer {
         MITEEvents.MITE_EVENT_BUS.register(modelEntities);
         Handlers.EntityTracker.register(modelEntities);
         RustedEnergy.init();
+        MultiblockTrackerImpl.init();
         CriteriaTriggers.init();
         AdvancementEvents advancements = new AdvancementEvents();
         Handlers.Initialization.register(advancements);
