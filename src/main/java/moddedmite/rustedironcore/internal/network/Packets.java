@@ -12,6 +12,7 @@ import moddedmite.rustedironcore.internal.network.packets.S2CChatSuggestions;
 import moddedmite.rustedironcore.internal.network.packets.S2CAdvancements;
 import moddedmite.rustedironcore.internal.network.packets.C2SRequestAdvancements;
 import moddedmite.rustedironcore.internal.network.packets.S2CInteractionSpawn;
+import moddedmite.rustedironcore.internal.network.packets.S2CSyncRustedEnergy;
 import net.minecraft.ResourceLocation;
 
 public class Packets {
@@ -25,6 +26,7 @@ public class Packets {
     public static final ResourceLocation UpdateTimeSmall = new ResourceLocation(CompactID, "update_time_small");
     public static final ResourceLocation RequestChatSuggestions = new ResourceLocation(CompactID, "cmd_request");
     public static final ResourceLocation ChatSuggestions = new ResourceLocation(CompactID, "cmd_suggest");
+    public static final ResourceLocation SyncRustedEnergy = new ResourceLocation(CompactID, "sync_re", false);
 
     public static void registerServerReaders() {
         PacketReader.registerServerPacketReader(C2SRequestAdvancements.CHANNEL, buffer -> new C2SRequestAdvancements());
@@ -41,5 +43,6 @@ public class Packets {
         PacketReader.registerClientPacketReader(UpdateTime, Packet4UpdateTimeDelegate::new);
         PacketReader.registerClientPacketReader(UpdateTimeSmall, Packet92UpdateTimeSmallDelegate::new);
         PacketReader.registerClientPacketReader(ChatSuggestions, S2CChatSuggestions::new);
+        PacketReader.registerClientPacketReader(SyncRustedEnergy, S2CSyncRustedEnergy::new);
     }
 }

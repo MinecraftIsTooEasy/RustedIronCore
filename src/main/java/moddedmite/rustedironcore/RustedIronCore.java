@@ -1,8 +1,10 @@
 package moddedmite.rustedironcore;
 
+import moddedmite.rustedironcore.api.energy.RustedEnergy;
 import moddedmite.rustedironcore.api.event.Handlers;
 import moddedmite.rustedironcore.api.advancement.CriteriaTriggers;
 import moddedmite.rustedironcore.api.util.FabricUtil;
+import moddedmite.rustedironcore.internal.client.energy.RustedEnergyTooltipListener;
 import moddedmite.rustedironcore.internal.config.RICConfig;
 import moddedmite.rustedironcore.internal.advancement.AdvancementEvents;
 import moddedmite.rustedironcore.internal.event.listeners.CommandRegistry;
@@ -44,6 +46,7 @@ public class RustedIronCore implements ModInitializer {
         ModResourceManager.addResourcePackDomain(MOD_ID_ABBR);
         Network.initClient(packet -> Minecraft.getMinecraft().getNetHandler().addToSendQueue(packet.toVanilla()));
         Packets.registerClientReaders();
+        Handlers.Tooltip.register(new RustedEnergyTooltipListener());
     }
 
     private void initServer() {
@@ -55,6 +58,7 @@ public class RustedIronCore implements ModInitializer {
         ModelEntityRegistry modelEntities = new ModelEntityRegistry();
         MITEEvents.MITE_EVENT_BUS.register(modelEntities);
         Handlers.EntityTracker.register(modelEntities);
+        RustedEnergy.init();
         CriteriaTriggers.init();
         AdvancementEvents advancements = new AdvancementEvents();
         Handlers.Initialization.register(advancements);

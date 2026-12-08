@@ -54,3 +54,6 @@ chat.type.advancement.challenge=%s has completed the challenge %s
 commands.ric.advancement.usage=/advancement grant|revoke <players> everything|only|from|until|through [advancement] [criterion], or /advancement reload
 commands.ric.advancement.reloaded=Advancements reloaded
 commands.ric.advancement.changed=Changed %s criteria for %s players
+ric.energy.name=RustedEnergy
+ric.energy.unit=RE
+ric.tooltip.energy=RustedEnergy: %s / %s %s
