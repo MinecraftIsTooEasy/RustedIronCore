@@ -35,6 +35,7 @@
     "client.gui.IGuiMixin",
     "client.gui.InventoryEffectRendererMixin",
     "client.network.NetClientHandlerMixin",
+    "client.network.Packet100OpenWindowMixin",
     "client.player.ClientPlayerMixin",
     "client.player.EntityClientPlayerMPMixin",
     "client.player.PlayerControllerMPMixin",
@@ -62,6 +63,8 @@
     "client.util.GameSettingsMixin"
   ],
   "mixins": [
+    "network.Packet100OpenWindowMixin",
+    "util.PotionEffectMixin",
     "plant.BlockMixin",
     "plant.BlockPlantMixin",
     "plant.BlockCropsMixin",

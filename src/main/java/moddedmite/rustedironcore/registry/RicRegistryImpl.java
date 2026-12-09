@@ -3,14 +3,26 @@ package moddedmite.rustedironcore.registry;
 import moddedmite.rustedironcore.api.RicRegistry;
 import moddedmite.rustedironcore.api.event.Handlers;
 import moddedmite.rustedironcore.api.event.handler.SpawnConditionHandler;
+import moddedmite.rustedironcore.api.potion.Potions;
 import moddedmite.rustedironcore.api.util.IdUtilExtra;
 import moddedmite.rustedironcore.mixin.block.entity.ITileEntityMixin;
 import moddedmite.rustedironcore.mixin.entity.IEntityListMixin;
-import net.minecraft.*;
+import net.minecraft.Achievement;
+import net.minecraft.BiomeGenBase;
+import net.minecraft.Block;
+import net.minecraft.Entity;
+import net.minecraft.EntityEggInfo;
+import net.minecraft.EntityList;
+import net.minecraft.Item;
+import net.minecraft.ItemBlock;
+import net.minecraft.Potion;
+import net.minecraft.ResourceLocation;
+import net.minecraft.TileEntity;
 import net.xiaoyu233.fml.api.block.IBlock;
 import net.xiaoyu233.fml.api.item.IItem;
 
 public class RicRegistryImpl implements RicRegistry {
+
     public static final RicRegistry INSTANCE = new RicRegistryImpl();
 
     @Override
@@ -62,7 +74,7 @@ public class RicRegistryImpl implements RicRegistry {
 
     @Override
     public void registerPotion(Potion potion, ResourceLocation id) {
-        Registries.MOD_POTION.register(id, potion);
+        Potions.register(id, potion);
     }
 
     @Override

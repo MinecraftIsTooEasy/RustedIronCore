@@ -35,6 +35,7 @@ import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.io.ByteArrayInputStream;
@@ -52,6 +53,16 @@ public abstract class NetClientHandlerMixin {
 
     @Shadow
     protected abstract Entity getEntityByID(int par1);
+
+    @ModifyArg(method = "handleEntityEffect", at = @At(value = "INVOKE", target = "Lnet/minecraft/PotionEffect;<init>(III)V"), index = 0)
+    private int readUnsignedPotionId(int id) {
+        return id & 255;
+    }
+
+    @ModifyArg(method = "handleRemoveEntityEffect", at = @At(value = "INVOKE", target = "Lnet/minecraft/EntityLivingBase;removePotionEffectClient(I)V"), index = 0)
+    private int removeUnsignedPotionId(int id) {
+        return id & 255;
+    }
 
     @Inject(method = "handleEntityMetadata(Lnet/minecraft/Packet40EntityMetadata;)V", at = @At("RETURN"))
     private void updateInteractionDimensions(Packet40EntityMetadata packet, CallbackInfo ci) {
