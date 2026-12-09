@@ -2,6 +2,7 @@ package moddedmite.rustedironcore.internal.client.texture;
 
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchTextureAnimation;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchVector;
+import moddedmite.rustedironcore.api.model.blockbench.BlockbenchUvTransform;
 
 import net.minecraft.DynamicTexture;
 
@@ -59,6 +60,10 @@ public final class BlockbenchTextureInstance implements AutoCloseable {
 
     public BlockbenchVector mapUv(BlockbenchVector uv, double seconds) {
         return animation.mapUv(uv, seconds);
+    }
+
+    public BlockbenchUvTransform uvTransform(double seconds) {
+        return animation.uvTransform(seconds);
     }
 
     @Override

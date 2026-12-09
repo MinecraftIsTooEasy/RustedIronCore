@@ -2,6 +2,8 @@ package moddedmite.rustedironcore.api.model.blockbench;
 
 import moddedmite.rustedironcore.api.model.JsonModelRenderType;
 import moddedmite.rustedironcore.internal.client.render.AnimatedJavaDisplayRenderer;
+import moddedmite.rustedironcore.internal.client.render.BlockbenchBlockEntityBatch;
+import moddedmite.rustedironcore.internal.client.render.BlockbenchRenderBatch;
 import moddedmite.rustedironcore.internal.client.render.DisplayShadowRenderer;
 import moddedmite.rustedironcore.internal.client.render.GlintPipeline;
 import moddedmite.rustedironcore.internal.client.render.OutlinePipeline;
@@ -18,7 +20,6 @@ import org.lwjgl.opengl.GL14;
 import java.nio.DoubleBuffer;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.IntUnaryOperator;
@@ -37,6 +38,45 @@ public final class BlockbenchModelRenderer {
      */
     public static void registerNodeRenderer(String type, BlockbenchNodeRenderer renderer) {
         NODE_RENDERERS.put(type, renderer);
+    }
+
+    /**
+     * Submits a block model at a native camera-relative block entity position. Call on the client
+     * render thread from a {@link BatchedBlockEntityRenderer}, without pushing/translating GL
+     * matrices. Fixed cube/mesh geometry using opaque/cutout materials shares the native buffer
+     * with consecutive compatible block entities. Geometry, light and tint are consumed now;
+     * GPU submission occurs at a rendering boundary or before the world lightmap is disabled.
+     *
+     * <p>Special nodes, translucent materials and calls outside that world loop use the immediate
+     * renderer with the supplied translation and preserve the caller's existing scene matrix.
+     * All parameters are non-null; the pose must belong to the supplied model.
+     *
+     * @param model shared project definition
+     * @param pose evaluated model state; may be changed after return
+     * @param textures shared texture resolver; reuse it to allow batching between instances
+     * @param material alpha/blend and texture-sampling contract
+     * @param packedLight native packed sky/block light for this block
+     * @param tint RGB multiplier for each tint index
+     * @param appearance node visibility, textures and light overrides
+     * @param x camera-relative block origin X, in blocks
+     * @param y camera-relative block origin Y, in blocks
+     * @param z camera-relative block origin Z, in blocks
+     * @throws IllegalStateException if an unrelated Tessellator batch is already open
+     */
+    public static void renderBlock(
+            BlockbenchModel model, BlockbenchPose pose, BlockbenchTextureResolver textures,
+            JsonModelRenderType material, int packedLight, IntUnaryOperator tint,
+            BlockbenchAppearance appearance, double x, double y, double z) {
+        if (BlockbenchBlockEntityBatch.render(
+                model, pose, textures, material, packedLight, tint, appearance, x, y, z)) return;
+        BlockbenchBlockEntityBatch.flush();
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslated(x, y, z);
+            render(model, pose, textures, material, packedLight, tint, appearance);
+        } finally {
+            GL11.glPopMatrix();
+        }
     }
 
     /**
@@ -111,6 +151,7 @@ public final class BlockbenchModelRenderer {
             BlockbenchAppearance appearance,
             BlockbenchRenderContext context,
             int color) {
+        BlockbenchBlockEntityBatch.flush();
         Tessellator tessellator = Tessellator.instance;
         if (tessellator.isDrawing)
             throw new IllegalStateException(
@@ -291,13 +332,8 @@ public final class BlockbenchModelRenderer {
             BlockbenchModel model, BlockbenchNode node, BlockbenchPose pose,
             BlockbenchAppearance appearance, int packedLight,
             BlockbenchGeometryContext context, BlockbenchRenderBatch batch) {
-        List<? extends BlockbenchPrimitive> primitives = BlockbenchGeometry.bakeNode(model, pose, node, context);
         int light = appearance.packedLight(node, packedLight);
-        for (BlockbenchPrimitive quad : primitives) {
-            BlockbenchTexture texture =
-                    appearance.texture(node, model.textures().get(quad.textureIndex()));
-            batch.append(quad, texture, light);
-        }
+        batch.append(model, pose, node, context, appearance, light);
     }
 
     private static void applyBillboard(String mode, BlockbenchRenderContext context) {

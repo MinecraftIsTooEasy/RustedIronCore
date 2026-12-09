@@ -44,6 +44,61 @@ Cube 的几何、面材质和 UV 在模型层保存，姿态采样只应用节�
 
 绘制会按原顺序合并连续的相同纹理、拓扑与 shade 状态，颜色、法线、亮度及自发光保留逐顶点数据，不跨越自定义节点、billboard、描边或附魔闪光的绘制边界。纹理解析器的 `bind` 在每个批次开始调用；不要依赖每个面单独调用一次来推进时间或改变宿主状态。
 
+固定 cube/mesh 的同状态面还会按姿态预打包顶点，复用 UV 和法线，沿用官方 `BufferBuilder.addVertex` 的完整顶点写入方式。MITE 普通后端直接写入原生 32 字节布局，容量不足时仅在完整三角形/四边形边界提交。自定义 Tessellator、RenderingScheme 102 和自定义非线性 UV 仍走其原生回调。
+
+## 方块实体批量绘制
+
+原生 `TileEntitySpecialRenderer` 可实现 `BatchedBlockEntityRenderer`，在回调中调用 `BlockbenchModelRenderer.renderBlock`，让连续的兼容方块实体共用 Tessellator 缓冲和 GL 状态。仍通过原生/RIC 事件注册渲染器，无需额外注册批次。
+
+```java
+public final class DeviceRenderer extends TileEntitySpecialRenderer
+        implements BatchedBlockEntityRenderer {
+    private final BlockbenchModel model;
+    private final BlockbenchPose pose;
+    private final BlockbenchTextureResolver textures;
+
+    // model 由宿主加载；资源重载后应重新加载并重建此处缓存。
+    public DeviceRenderer(BlockbenchModel model) {
+        this.model = model;
+        this.pose = model.bindPose();
+        this.textures = BlockbenchModels.INSTANCE.textures(model);
+    }
+
+    @Override
+    public void renderTileEntityAt(TileEntity tile, double x, double y, double z, float partialTick) {
+        World world = tile.getWorldObj();
+        if (world == null) return;
+        int light = tile.getBlockType().getMixedBrightnessForBlock(
+                world, tile.xCoord, tile.yCoord, tile.zCoord);
+        BlockbenchModelRenderer.renderBlock(
+                model, pose, textures, JsonModelRenderType.CUTOUT_MIPPED_ALL,
+                light, index -> 0xFFFFFF, BlockbenchAppearance.DEFAULT, x, y, z);
+    }
+}
+```
+
+仅在客户端渲染线程调用。`x/y/z` 直接使用原生回调的相机相对坐标，不再自行 push/translate GL 矩阵；标记渲染器不能执行原始 GL/Tessellator 操作或直接调用其他渲染器。模型姿态的旋转、缩放仍在姿态中完成。模型和纹理解析器应复用；几何、逐实例光照和染色在调用时写入，返回后可以更新姿态。
+
+固定朝向的 cube/mesh 和不透明/cutout 材质可批量提交。纹理/解析器、材质、拓扑或 shade 变化时结束当前批次；遇到其他原生渲染器时先提交已有几何，保持方块实体原顺序，世界光照关闭前提交最后一批。特殊节点、billboard、附魔闪光、描边及半透明材质沿用即时绘制。在物品、Carry On 等不属于原生世界方块实体循环的调用中，同一接口按传入坐标即时绘制并保留调用者已有矩阵，不会将几何留到世界批次。
+
+这是现代 `MultiBufferSource` 在 MITE 单一 Tessellator 上的适配：逐实例位置、法线、UV、颜色和亮度进入顶点数据，兼容实例共用提交；不改变动画采样频率或模型面数。
+
+## 静态纹理图集
+
+若一个 cube/mesh 模型有多个静态内嵌纹理槽，可缓存 `BlockbenchModels.INSTANCE.staticAtlasTextures(model)` 的返回值代替 `textures(model)`。姿态动画仍正常采样，切换阶数/外观纹理时可以共享图集中的同一批次；无需合并或重排不同方块实体。
+
+```java
+// 客户端资源初始化之后，在有当前 GL 上下文的渲染线程取得并缓存。
+BlockbenchTextureResolver textures = BlockbenchModels.INSTANCE.staticAtlasTextures(model);
+BlockbenchModelRenderer.renderBlock(
+        model, pose, textures, JsonModelRenderType.CUTOUT_MIPPED_ALL,
+        light, index -> 0xFFFFFF, appearance, x, y, z);
+```
+
+纹理必须是模型内嵌的静态图片，模型只能包含 cube/mesh 及不绘制的层级节点，UV 必须位于 `[0,1]`。动画图片、外部资源、平铺 UV 和特殊节点继续使用原来的 `textures` 解析器；不满足图集契约会明确抛出 `IllegalArgumentException`。图集尺寸超过显卡限制时原生 stitcher 报错。每张图片独立生成 mipmap 并在各级保留重复边界，避免串色。图集首次 bind 才上传，资源重载或 `release(model)` 会删除 GPU 纹理；重载后重新取得解析器。
+
+自定义 `BlockbenchTextureResolver` 默认行为保持不变。可选 `textureKey(texture)` 标识一次绘制中相同的纹理对象及采样状态；相同 key 仅在同一个解析器中合批，且在批次结束前不能改写已引用的纹理像素。`uvTransform(texture)` 在 bind 后提供与 `mapUv` 等价的 `BlockbenchUvTransform`，供批量路径使用；默认返回 null，保留逐顶点 `mapUv` 回调。UV 映射为 `u*uScale+uOffset`、`v*vScale+vOffset`，不可用于不满足线性缩放/平移的自定义映射。
+
 ## 几何、姿态与表达式
 
 读取 `.bbmodel` 4.x 内嵌骨骼和旧关键帧轴方向，以及 5.x 的独立 `groups` / `outliner`。内置 cube、真实三角形/四边形 mesh、group、locator、null object、armature 和 armature bone。支持 Box UV、镜像、UV 旋转、膨胀、拉伸、重缩放、逐面 shade/emission、平滑法线、IK 与四权重蒙皮；位置和法线都参与骨骼变形。`BlockbenchGeometry.bake` 返回 `BlockbenchPrimitive` 集合。
@@ -120,3 +175,7 @@ JS 版本和许可证见 `assets/rusted_iron_core/runtime/THIRD-PARTY.md`。在 
 - 地形、透明合成、显示实体、描边和闪光依据官方映射 Minecraft 1.21.1 源码及原始 shader。
 
 本轮渲染结构核对固定到 [Blockbench `a9603c8`](https://github.com/JannisX11/blockbench/tree/a9603c8f144de07ef2fad03102fe0ef648ff014e) 的 `js/outliner/types/cube.js` 与 `js/animations/animation_mode.js`，以及 [Animated Java `a04c17b`](https://github.com/Animated-Java/animated-java/tree/a04c17ba85b339b31c3313df42e64eae12eed07f) 的 `src/systems/animationRenderer.ts`。前者维护几何/UV缓冲、按节点叠加动画后统一更新世界矩阵；后者区分静态与动态节点并保留采样矩阵。RIC 的缓存与分支矩阵更新适配这些职责；资源加载、原生光照、双图集和 Tessellator 提交属于 MITE 适配层，不宣称与编辑器 THREE 后端逐行相同。
+
+方块实体跨实例提交核对官方映射 Minecraft 1.21.1 的 `MultiBufferSource.BufferSource.getBuffer/endLastBatch/endBatch` 及 `BlockEntityRenderer.render` 的共享顶点消费者调用约定。MITE 只有一个原生 Tessellator，因此使用连续共享缓冲，在不兼容渲染器前提交，不照搬现代版多组固定缓冲。官方客户端 SHA-1 为 `30c73b1c5da787909b2f73340419fdf13b9def88`，官方映射为 `2244b6f072256667bcd9a73df124d6c58de77992`。
+
+完整顶点打包与图集映射分别核对同版本的 `BufferBuilder.addVertex(float,float,float,int,float,float,int,int,float,float,float)` 和 `SpriteCoordinateExpander.setUv/addVertex`。图集复用 MITE 原生 `Stitcher`，逐 sprite mipmap 复用 RIC 的 `SpriteMipmaps`/原生上传路径；固定功能管线布局、边界填充和兼容分支属于旧版后端适配。

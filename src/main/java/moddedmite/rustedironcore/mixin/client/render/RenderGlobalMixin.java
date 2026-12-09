@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import moddedmite.rustedironcore.internal.client.render.TransparencyPipeline;
 import moddedmite.rustedironcore.internal.client.render.OutlinePipeline;
+import moddedmite.rustedironcore.internal.client.render.BlockbenchBlockEntityBatch;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 
@@ -14,6 +15,8 @@ import net.minecraft.RaycastCollision;
 import net.minecraft.RenderGlobal;
 import net.minecraft.WorldClient;
 import net.minecraft.WorldRenderer;
+import net.minecraft.TileEntity;
+import net.minecraft.TileEntityRenderer;
 import moddedmite.rustedironcore.internal.client.render.TerrainRenderAccess;
 import moddedmite.rustedironcore.internal.client.render.TerrainSectionAccess;
 import org.spongepowered.asm.mixin.Mixin;
@@ -31,6 +34,24 @@ public abstract class RenderGlobalMixin implements TerrainRenderAccess {
     private WorldRenderer[] sortedWorldRenderers;
     @Shadow
     private boolean occlusionEnabled;
+
+    @WrapOperation(method = "renderEntities(Lnet/minecraft/Vec3;Lnet/minecraft/ICamera;F)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/TileEntityRenderer;renderTileEntity(Lnet/minecraft/TileEntity;F)V"))
+    private void shareBlockEntityBuffer(TileEntityRenderer renderer, TileEntity tile, float partialTick, Operation<Void> original) {
+        BlockbenchBlockEntityBatch.beforeRenderer(renderer.getSpecialRendererForEntity(tile));
+        boolean completed = false;
+        try {
+            original.call(renderer, tile, partialTick);
+            completed = true;
+        } finally {
+            BlockbenchBlockEntityBatch.afterRenderer();
+            if (!completed) BlockbenchBlockEntityBatch.flush();
+        }
+    }
+
+    @Inject(method = "renderEntities(Lnet/minecraft/Vec3;Lnet/minecraft/ICamera;F)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/EntityRenderer;disableLightmap(D)V"))
+    private void finishBlockEntityBuffer(CallbackInfo ci) {
+        BlockbenchBlockEntityBatch.flush();
+    }
 
     @Override
     public WorldRenderer[] ric$getSortedSections() {

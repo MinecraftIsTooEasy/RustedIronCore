@@ -213,6 +213,19 @@ public final class BlockbenchTextureAnimation {
                 : uv;
     }
 
+    /**
+     * Supplies the current sheet-frame mapping for packed vertex emission. Pixel-upload animations
+     * retain identity UVs; fractional Blockbench sheets select their original vertical frame.
+     *
+     * @param seconds animation time in seconds
+     * @return immutable affine mapping for this frame; never null
+     */
+    public BlockbenchUvTransform uvTransform(double seconds) {
+        return sheet
+                ? new BlockbenchUvTransform(1, 1.0 / frameCount, 0, (double) frameIndex(seconds) / frameCount)
+                : BlockbenchUvTransform.IDENTITY;
+    }
+
     public double weight(double seconds) {
         if (!interpolate) return 1;
         double time = Math.max(0, seconds) % period;
