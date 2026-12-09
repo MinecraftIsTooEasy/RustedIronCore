@@ -4,6 +4,8 @@
 
 标准 JSON 的资源路径与注册示例见 [JSON 模型接入](json-models.md)。
 
+护甲、武器、背包和身体挂件使用 [Java 装备模型与身体挂件](equipment-models.md)；宿主姿态与装备槽由该接口接入，不依靠模型名称自动推断物品用途。
+
 ## 调用约定
 
 * `BlockbenchModelLoader`、`AnimatedJavaBlueprint.read` 和姿态计算不要求 OpenGL；客户端资源管理器 `BlockbenchModels` 和绘制接口只能在客户端渲染线程调用。
@@ -13,20 +15,52 @@
 
 ## 加载与绘制
 
+以下示例分别保存为同名 Java 文件。宿主加载时创建自己的 `AnimatedDevice`，每 tick 调用 `tick`，绘制时调用 `render`，卸载或资源重载前调用 `close`：
+
 ```java
-Identifier resource = new Identifier("example:models/animated/device.bbmodel");
-BlockbenchModel model = BlockbenchModels.INSTANCE.load(resource);
-BlockbenchAnimationPlayer player = new BlockbenchAnimationPlayer(model, worldContext);
-player.play("animation");
-// 每个游戏 tick，每个实例持有自己的 player。
-player.advance(1.0 / 20.0);
-BlockbenchModelRenderer.render(
-        model, player.pose(partialTick / 20.0),
-        BlockbenchModels.INSTANCE.textures(model, player.elapsedSeconds()),
-        JsonModelRenderType.CUTOUT, packedLight, tintIndex -> 0xFFFFFF);
+import huix.glacier.util.Identifier;
+import moddedmite.rustedironcore.api.model.JsonModelRenderType;
+import moddedmite.rustedironcore.api.model.blockbench.BlockbenchAnimationContext;
+import moddedmite.rustedironcore.api.model.blockbench.BlockbenchAnimationPlayer;
+import moddedmite.rustedironcore.api.model.blockbench.BlockbenchModel;
+import moddedmite.rustedironcore.api.model.blockbench.BlockbenchModelRenderer;
+import moddedmite.rustedironcore.api.model.blockbench.BlockbenchModels;
+
+import java.io.IOException;
+
+public final class AnimatedDevice implements AutoCloseable {
+
+    private final BlockbenchModel model;
+    private final BlockbenchAnimationPlayer player;
+
+    public AnimatedDevice(BlockbenchAnimationContext worldContext) throws IOException {
+        Identifier resource = new Identifier("example:models/animated/device.bbmodel");
+        this.model = BlockbenchModels.INSTANCE.load(resource);
+        this.player = new BlockbenchAnimationPlayer(this.model, worldContext);
+        this.player.play("animation");
+    }
+
+    public void tick() {
+        this.player.advance(1.0 / 20.0);
+    }
+
+    public void render(float partialTick, int packedLight) {
+        BlockbenchModelRenderer.render(
+                this.model, this.player.pose(partialTick / 20.0),
+                BlockbenchModels.INSTANCE.textures(this.model, this.player.elapsedSeconds()),
+                JsonModelRenderType.CUTOUT, packedLight, tintIndex -> 0xFFFFFF);
+    }
+
+    @Override
+    public void close() {
+        this.player.close();
+    }
+}
 ```
 
 资源 ID 包含扩展名。`BlockbenchModelLoader.read(Reader)` 可独立解析；静态模型使用 `model.bindPose()`。模型、节点和 Blueprint 的 `data()` 返回独立副本。
+
+外观适配可用 `texture.withResource(new Identifier("example:optifine/random/entity/device2.png"))` 替换完整 PNG 资源路径；`texture.resource()` 返回当前外部资源 ID，内嵌图片返回 null。替换保留原纹理槽的 UV 和动画定义，不修改共享模型。纹理解析器的 `isVisible(texture)` 可按当前绘制层筛选面，例如仅提交有发光贴图的面；该方法必须是渲染线程上的只读查询。不同资源绑定分别缓存并随模型重载/释放清理。
 
 实体宿主可使用带 `BlockbenchAppearance`、`BlockbenchRenderContext` 和末尾 `int color` 的绘制重载；`color` 沿用现代 `Model.renderToBuffer` 的 ARGB 颜色乘数，默认 `0xFFFFFFFF`，用于保留原生受伤叠色和透明度。
 
@@ -51,8 +85,21 @@ Cube 的几何、面材质和 UV 在模型层保存，姿态采样只应用节�
 原生 `TileEntitySpecialRenderer` 可实现 `BatchedBlockEntityRenderer`，在回调中调用 `BlockbenchModelRenderer.renderBlock`，让连续的兼容方块实体共用 Tessellator 缓冲和 GL 状态。仍通过原生/RIC 事件注册渲染器，无需额外注册批次。
 
 ```java
+import moddedmite.rustedironcore.api.model.JsonModelRenderType;
+import moddedmite.rustedironcore.api.model.blockbench.BatchedBlockEntityRenderer;
+import moddedmite.rustedironcore.api.model.blockbench.BlockbenchAppearance;
+import moddedmite.rustedironcore.api.model.blockbench.BlockbenchModel;
+import moddedmite.rustedironcore.api.model.blockbench.BlockbenchModelRenderer;
+import moddedmite.rustedironcore.api.model.blockbench.BlockbenchModels;
+import moddedmite.rustedironcore.api.model.blockbench.BlockbenchPose;
+import moddedmite.rustedironcore.api.model.blockbench.BlockbenchTextureResolver;
+import net.minecraft.TileEntity;
+import net.minecraft.TileEntitySpecialRenderer;
+import net.minecraft.World;
+
 public final class DeviceRenderer extends TileEntitySpecialRenderer
         implements BatchedBlockEntityRenderer {
+
     private final BlockbenchModel model;
     private final BlockbenchPose pose;
     private final BlockbenchTextureResolver textures;
@@ -88,11 +135,32 @@ public final class DeviceRenderer extends TileEntitySpecialRenderer
 若一个 cube/mesh 模型有多个静态内嵌纹理槽，可缓存 `BlockbenchModels.INSTANCE.staticAtlasTextures(model)` 的返回值代替 `textures(model)`。姿态动画仍正常采样，切换阶数/外观纹理时可以共享图集中的同一批次；无需合并或重排不同方块实体。
 
 ```java
-// 客户端资源初始化之后，在有当前 GL 上下文的渲染线程取得并缓存。
-BlockbenchTextureResolver textures = BlockbenchModels.INSTANCE.staticAtlasTextures(model);
-BlockbenchModelRenderer.renderBlock(
-        model, pose, textures, JsonModelRenderType.CUTOUT_MIPPED_ALL,
-        light, index -> 0xFFFFFF, appearance, x, y, z);
+import moddedmite.rustedironcore.api.model.JsonModelRenderType;
+import moddedmite.rustedironcore.api.model.blockbench.BlockbenchAppearance;
+import moddedmite.rustedironcore.api.model.blockbench.BlockbenchModel;
+import moddedmite.rustedironcore.api.model.blockbench.BlockbenchModelRenderer;
+import moddedmite.rustedironcore.api.model.blockbench.BlockbenchModels;
+import moddedmite.rustedironcore.api.model.blockbench.BlockbenchPose;
+import moddedmite.rustedironcore.api.model.blockbench.BlockbenchTextureResolver;
+
+public final class AtlasDevice {
+
+    private final BlockbenchModel model;
+    private final BlockbenchTextureResolver textures;
+
+    // 客户端资源初始化之后，在有当前 GL 上下文的渲染线程创建；重载后重建。
+    public AtlasDevice(BlockbenchModel model) {
+        this.model = model;
+        this.textures = BlockbenchModels.INSTANCE.staticAtlasTextures(model);
+    }
+
+    public void render(BlockbenchPose pose, BlockbenchAppearance appearance,
+                       int light, double x, double y, double z) {
+        BlockbenchModelRenderer.renderBlock(
+                this.model, pose, this.textures, JsonModelRenderType.CUTOUT_MIPPED_ALL,
+                light, index -> 0xFFFFFF, appearance, x, y, z);
+    }
+}
 ```
 
 纹理必须是模型内嵌的静态图片，模型只能包含 cube/mesh 及不绘制的层级节点，UV 必须位于 `[0,1]`。动画图片、外部资源、平铺 UV 和特殊节点继续使用原来的 `textures` 解析器；不满足图集契约会明确抛出 `IllegalArgumentException`。图集尺寸超过显卡限制时原生 stitcher 报错。每张图片独立生成 mipmap 并在各级保留重复边界，避免串色。图集首次 bind 才上传，资源重载或 `release(model)` 会删除 GPU 纹理；重载后重新取得解析器。
@@ -124,13 +192,34 @@ UV 尺寸按模型格式能力选择项目尺寸或独立贴图尺寸。支持�
 `.ajblueprint` 使用 `BlockbenchModels.INSTANCE.loadBlueprint(resource)` 或 `AnimatedJavaBlueprint.read(Reader)`。标记为 `animated-java:format/blueprint` 或 `animated_java:format/blueprint` 的 `.bbmodel` 也会按 Blueprint 读取。
 
 ```java
-AnimatedJavaRig rig = new AnimatedJavaRig(blueprint, worldContext);
-rig.player().play("animation");
-rig.advance(1.0 / 20.0); // 动画及 20 Hz 节点生命周期
-rig.applyVariant("variant_name");
-// 绘制时传入 rig 作为 BlockbenchAppearance。
-// 世界阴影需要带 worldContext 的 BlockbenchRenderContext。
-// 宿主销毁时调用 rig.close()。
+import moddedmite.rustedironcore.api.model.animatedjava.AnimatedJavaBlueprint;
+import moddedmite.rustedironcore.api.model.animatedjava.AnimatedJavaRig;
+import moddedmite.rustedironcore.api.model.blockbench.BlockbenchAnimationContext;
+
+public final class BlueprintAnimation implements AutoCloseable {
+
+    private final AnimatedJavaRig rig;
+
+    public BlueprintAnimation(AnimatedJavaBlueprint blueprint, BlockbenchAnimationContext worldContext) {
+        this.rig = new AnimatedJavaRig(blueprint, worldContext);
+        this.rig.player().play("animation");
+        this.rig.applyVariant("variant_name");
+    }
+
+    public void tick() {
+        this.rig.advance(1.0 / 20.0); // 动画及 20 Hz 节点生命周期
+    }
+
+    // 绘制时将返回值作为 BlockbenchAppearance；世界阴影还需要带上下文的 BlockbenchRenderContext。
+    public AnimatedJavaRig appearance() {
+        return this.rig;
+    }
+
+    @Override
+    public void close() {
+        this.rig.close();
+    }
+}
 ```
 
 Rig 独立保存变体、纹理槽和节点 configs，支持名称/UUID、排除节点和默认变体恢复。未指定的非默认槽/config 保留当前状态。节点配置函数先于变体函数执行；同帧效果按变体、纹理槽、函数排序。重复函数遵守 20 tick/s 的频率、持续时间、后续关键帧和循环边界。

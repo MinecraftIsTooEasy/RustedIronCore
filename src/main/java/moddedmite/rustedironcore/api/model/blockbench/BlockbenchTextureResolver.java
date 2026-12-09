@@ -8,11 +8,25 @@ public interface BlockbenchTextureResolver {
 
     /**
      * Binds/uploads one texture before its vertices are emitted; requires the render thread.
+     * @param texture actual texture binding for the upcoming batch; non-null
      */
     void bind(BlockbenchTexture texture);
 
     /**
+     * Selects texture geometry for this pass, for example only faces with an emissive overlay.
+     * Queried on the render thread before binding or emitting vertices; must be a pure query.
+     * @param texture actual appearance-selected texture; non-null
+     * @return true to include its faces, false to skip them; defaults to true
+     */
+    default boolean isVisible(BlockbenchTexture texture) {
+        return true;
+    }
+
+    /**
      * Maps UVs for the most recent bind's animation frame; the default preserves them.
+     * @param texture most recently bound texture; non-null
+     * @param uv authored normalized coordinates; non-null
+     * @return mapped coordinates for this frame; never null
      */
     default BlockbenchVector mapUv(BlockbenchTexture texture, BlockbenchVector uv) {
         return uv;

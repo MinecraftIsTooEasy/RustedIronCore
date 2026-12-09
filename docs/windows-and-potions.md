@@ -16,25 +16,55 @@
 
 公共初始化时在两端注册同一名称及坐标布局。名称必须唯一；`example:properties` 和 `another:properties` 是两个不同类型。
 
+各代码块可保存为同名 Java 文件；公共初始化时首次访问 `PropertiesWindows.PROPERTIES` 完成注册。
+
 ```java
-public static final WindowType PROPERTIES =
-        WindowTypes.register(new ResourceLocation("example", "properties"));
+import moddedmite.rustedironcore.api.gui.WindowType;
+import moddedmite.rustedironcore.api.gui.WindowTypes;
+import net.minecraft.ResourceLocation;
+
+public final class PropertiesWindows {
+
+    public static final WindowType PROPERTIES =
+            WindowTypes.register(new ResourceLocation("example", "properties"));
+}
 ```
 
-客户端初始化时注册界面工厂，公共注册类不引用客户端 GUI 类：
+客户端初始化时注册界面工厂，公共注册类不引用客户端 GUI 类。调用 `PropertiesWindowScreens.register` 时传入所属模组的界面构造函数，例如 `PropertiesScreen::new`：
 
 ```java
-ClientWindowRegistry.register(PROPERTIES, (player, packet) -> new PropertiesScreen(player));
+import moddedmite.rustedironcore.client.api.ClientWindowRegistry;
+import net.minecraft.EntityClientPlayerMP;
+import net.minecraft.GuiContainer;
+
+import java.util.function.Function;
+
+public final class PropertiesWindowScreens {
+
+    public static void register(Function<EntityClientPlayerMP, ? extends GuiContainer> screens) {
+        ClientWindowRegistry.register(PropertiesWindows.PROPERTIES,
+                (player, packet) -> screens.apply(player));
+    }
+}
 ```
 
 工厂返回 `GuiContainer`，内部创建与服务端槽位布局相同的 `Container`。RIC 校验槽位数量，设置客户端的 `openContainer` 和 `windowId`，再显示界面，不需要模组单独注入 `Packet100OpenWindow`。
 
 为保持已有工厂签名，`packet` 参数继续使用 `Packet100OpenWindow` 承载开窗信息。名称方式下它只是本地数据视图，不会作为原生开窗包发送：`inventoryType` 为 -1，窗口身份来自注册的 `WindowType`。`packet.hasCoords()` 反映数据是否携带坐标，坐标值仍从 `packet.x/y/z` 读取。
 
-服务端在完成权限与交互检查后打开新容器：
+服务端在完成权限与交互检查后调用以下方法，传入所属模组新建的容器：
 
 ```java
-WindowTypes.open(player, PROPERTIES, new PropertiesContainer(player), "example.properties", false);
+import moddedmite.rustedironcore.api.gui.WindowTypes;
+import net.minecraft.Container;
+import net.minecraft.ServerPlayer;
+
+public final class OpenPropertiesWindow {
+
+    public static void open(ServerPlayer player, Container container) {
+        WindowTypes.open(player, PropertiesWindows.PROPERTIES, container, "example.properties", false);
+    }
+}
 ```
 
 此方法关闭先前打开的容器、推进会话编号、发送开窗包、设置服务端容器并调用原生 `addCraftingToCrafters`，同时建立首次物品同步和后续槽位/进度更新监听。`false` 表示标题为翻译键，界面按 `packet.useProvidedWindowTitle` 解释 `packet.windowTitle`；RIC 不替自定义界面绘制或翻译标题。标题最多 32 个 UTF-16 字符，计入玩家背包后的总槽位数最多 255。
@@ -44,16 +74,41 @@ WindowTypes.open(player, PROPERTIES, new PropertiesContainer(player), "example.p
 方块窗口可通过 `WindowTypes.register(id, true)` 声明携带坐标，使用带 `x, y, z` 的 `open` 重载。客户端从 `packet.x/y/z` 读取坐标。开窗包包含坐标标志，RIC 在调用工厂前验证它与客户端注册声明一致。
 
 ```java
-public static final WindowType MACHINE =
-        WindowTypes.register(new ResourceLocation("example", "machine"), true);
+import moddedmite.rustedironcore.api.gui.WindowType;
+import moddedmite.rustedironcore.api.gui.WindowTypes;
+import net.minecraft.Container;
+import net.minecraft.ResourceLocation;
+import net.minecraft.ServerPlayer;
 
-// 客户端初始化；MachineScreen 内部建立相同槽位布局的容器。
-ClientWindowRegistry.register(MACHINE, (player, packet) ->
-        new MachineScreen(player, packet.x, packet.y, packet.z));
+public final class MachineWindows {
 
-// 服务端交互通过后。
-WindowTypes.open(player, MACHINE, new MachineContainer(player, x, y, z),
-        "container.example.machine", false, x, y, z);
+    public static final WindowType MACHINE =
+            WindowTypes.register(new ResourceLocation("example", "machine"), true);
+
+    // 公共初始化时首次访问 MACHINE；此方法仅在服务端交互检查通过后调用。
+    public static void open(ServerPlayer player, Container container, int x, int y, int z) {
+        WindowTypes.open(player, MACHINE, container, "container.example.machine", false, x, y, z);
+    }
+}
+```
+
+客户端初始化时调用以下注册方法。传入的工厂从 `packet.x/y/z` 创建所属模组的界面，例如 `(player, packet) -> new MachineScreen(player, packet.x, packet.y, packet.z)`：
+
+```java
+import moddedmite.rustedironcore.client.api.ClientWindowRegistry;
+import net.minecraft.EntityClientPlayerMP;
+import net.minecraft.GuiContainer;
+import net.minecraft.Packet100OpenWindow;
+
+import java.util.function.BiFunction;
+
+public final class MachineWindowScreens {
+
+    public static void register(
+            BiFunction<EntityClientPlayerMP, Packet100OpenWindow, ? extends GuiContainer> screens) {
+        ClientWindowRegistry.register(MachineWindows.MACHINE, screens);
+    }
+}
 ```
 
 两端必须包含支持名称开窗协议的 RIC 构建，并注册相同名称及坐标布局。客户端缺少类型、缺少界面工厂、布局声明或槽位数量不一致时会明确报错，不按其他类型打开，也不回退到固定数字。协议每次开窗都发送完整名称，不缓存连接或世界专属的数字映射；重连、切换服务器和单人集成服务器不会残留映射。
@@ -77,22 +132,42 @@ WindowTypes.open(player, MACHINE, new MachineContainer(player, x, y, z),
 
 药水效果 ID 与药水物品的 metadata 不同。FML 将 `Potion.potionTypes` 扩展到 256，效果同步包仍按一个字节发送，新增效果使用 24–255。
 
-`Potions` 提供工厂注册，先完成原生药水初始化，再检查空位并构造实例：
+`Potions` 提供工厂注册，先完成原生药水初始化，再检查空位并构造实例。公共初始化时在两端各调用一次以下方法：
 
 ```java
-Potion slow = Potions.register(
-        new ResourceLocation("example", "slow"),
-        numericId -> new PotionExtend(numericId, true, 0x808080)
-                .setPotionName("effect.example.slow"));
+import moddedmite.rustedironcore.api.potion.Potions;
+import moddedmite.rustedironcore.api.util.PotionExtend;
+import net.minecraft.Potion;
+import net.minecraft.ResourceLocation;
+
+public final class ExamplePotions {
+
+    public static Potion registerSlow() {
+        return Potions.register(
+                new ResourceLocation("example", "slow"),
+                numericId -> new PotionExtend(numericId, true, 0x808080)
+                        .setPotionName("effect.example.slow"));
+    }
+}
 ```
 
 自动模式复用 FML 的 `IdUtil.getNextPotionId()`，并跳过已占用槽位；FML 3.4.x 分配器遗漏的末尾 ID 255 由 RIC 补齐。需要固定数字兼容时，可显式注册：
 
 ```java
-Potion ward = Potions.register(
-        new ResourceLocation("example", "ward"), 40,
-        numericId -> new PotionExtend(numericId, false, 0x80C0FF)
-                .setPotionName("effect.example.ward"));
+import moddedmite.rustedironcore.api.potion.Potions;
+import moddedmite.rustedironcore.api.util.PotionExtend;
+import net.minecraft.Potion;
+import net.minecraft.ResourceLocation;
+
+public final class FixedPotions {
+
+    public static Potion registerWard() {
+        return Potions.register(
+                new ResourceLocation("example", "ward"), 40,
+                numericId -> new PotionExtend(numericId, false, 0x80C0FF)
+                        .setPotionName("effect.example.ward"));
+    }
+}
 ```
 
 数字和名称占用检查在工厂调用前执行。工厂必须只构造一个药水并使用传入的数字；抛出异常或返回其他数字属于工厂错误，不提供对原生药水构造副作用的回滚。

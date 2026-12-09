@@ -63,6 +63,7 @@ public final class BlockbenchRenderBatch implements AutoCloseable {
             double x, double y, double z) {
         for (BlockbenchVertexData vertices : BlockbenchVertexData.forNode(model, pose, node, context)) {
             BlockbenchTexture texture = appearance.texture(node, model.textures().get(vertices.textureIndex));
+            if (!textures.isVisible(texture)) continue;
             begin(vertices, texture, textures);
             int faceColor = vertices.tintIndex < 0 ? 0xFFFFFF : tint.applyAsInt(vertices.tintIndex);
             this.tessellator.setColorRGBA(

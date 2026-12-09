@@ -48,7 +48,7 @@ public final class BlockbenchModels implements ResourceManagerReloadListener {
     private final Map<Identifier, BlockbenchModel> models = new HashMap<>();
     private final Set<Identifier> registered = new LinkedHashSet<>();
     private final Map<Identifier, AnimatedJavaBlueprint> blueprints = new HashMap<>();
-    private final Map<BlockbenchModel, Map<Integer, BlockbenchTextureInstance>> textures =
+    private final Map<BlockbenchModel, Map<BlockbenchTexture, BlockbenchTextureInstance>> textures =
             new IdentityHashMap<>();
     private final Map<BlockbenchModel, BlockbenchTextureAtlas> atlases = new IdentityHashMap<>();
     private long textureEpoch = System.nanoTime();
@@ -227,7 +227,7 @@ public final class BlockbenchModels implements ResourceManagerReloadListener {
 
             @Override
             public BlockbenchVector mapUv(BlockbenchTexture texture, BlockbenchVector uv) {
-                return (texture == boundTexture ? bound : textures.get(model).get(texture.index())).mapUv(uv, time);
+                return (texture == boundTexture ? bound : textures.get(model).get(texture)).mapUv(uv, time);
             }
 
             @Override
@@ -255,13 +255,11 @@ public final class BlockbenchModels implements ResourceManagerReloadListener {
     private BlockbenchImage loadImage(BlockbenchTexture texture) {
         if (texture.source().startsWith("data:image/"))
             return BlockbenchImageProvider.EMBEDDED.load(texture);
-        String file = texture.name().endsWith(".png") ? texture.name() : texture.name() + ".png";
-        String path =
-                "textures/" + (texture.folder().isEmpty() ? "" : texture.folder() + "/") + file;
+        Identifier resource = texture.resource();
         try (var stream =
                      Minecraft.getMinecraft()
                              .getResourceManager()
-                             .getResource(new ResourceLocation(texture.namespace(), path))
+                             .getResource(new ResourceLocation(resource.getNamespace(), resource.getPath()))
                              .getInputStream()) {
             BufferedImage image = ImageIO.read(stream);
             if (image == null) throw new IOException("Invalid image");
@@ -272,15 +270,15 @@ public final class BlockbenchModels implements ResourceManagerReloadListener {
                             0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth()));
         } catch (IOException failure) {
             throw new IllegalStateException(
-                    "Cannot read texture geometry resource " + path, failure);
+                    "Cannot read texture geometry resource " + resource, failure);
         }
     }
 
     private BlockbenchTextureInstance bindTexture(BlockbenchModel model, BlockbenchTexture texture, double seconds)
             throws IOException {
-        Map<Integer, BlockbenchTextureInstance> loaded =
+        Map<BlockbenchTexture, BlockbenchTextureInstance> loaded =
                 textures.computeIfAbsent(model, ignored -> new HashMap<>());
-        BlockbenchTextureInstance dynamic = loaded.get(texture.index());
+        BlockbenchTextureInstance dynamic = loaded.get(texture);
         if (dynamic == null) {
             BufferedImage image;
             JsonObject metadata = null;
@@ -295,13 +293,8 @@ public final class BlockbenchModels implements ResourceManagerReloadListener {
                     image = ImageIO.read(bytes);
                 }
             } else {
-                String file =
-                        texture.name().endsWith(".png") ? texture.name() : texture.name() + ".png";
-                String path =
-                        "textures/"
-                                + (texture.folder().isEmpty() ? "" : texture.folder() + "/")
-                                + file;
-                ResourceLocation location = new ResourceLocation(texture.namespace(), path);
+                Identifier resource = texture.resource();
+                ResourceLocation location = new ResourceLocation(resource.getNamespace(), resource.getPath());
                 try (var stream =
                              Minecraft.getMinecraft()
                                      .getResourceManager()
@@ -317,7 +310,7 @@ public final class BlockbenchModels implements ResourceManagerReloadListener {
                                                  .getResourceManager()
                                                  .getResource(
                                                          new ResourceLocation(
-                                                                 texture.namespace(), path + ".mcmeta"))
+                                                         resource.getNamespace(), resource.getPath() + ".mcmeta"))
                                                  .getInputStream(),
                                          StandardCharsets.UTF_8)) {
                         metadata =
@@ -347,7 +340,7 @@ public final class BlockbenchModels implements ResourceManagerReloadListener {
                                             0,
                                             image.getWidth()),
                                     metadata));
-            loaded.put(texture.index(), dynamic);
+            loaded.put(texture, dynamic);
         }
         dynamic.bind(seconds);
         return dynamic;
@@ -362,7 +355,7 @@ public final class BlockbenchModels implements ResourceManagerReloadListener {
         BlockbenchTextureAtlas atlas = this.atlases.remove(model);
         if (atlas != null) atlas.close();
         for (BlockbenchTexture texture : model.textures()) images.remove(texture);
-        Map<Integer, BlockbenchTextureInstance> loaded = textures.remove(model);
+        Map<BlockbenchTexture, BlockbenchTextureInstance> loaded = textures.remove(model);
         if (loaded != null)
             for (BlockbenchTextureInstance texture : loaded.values()) texture.close();
         models.values().removeIf(value -> value == model);

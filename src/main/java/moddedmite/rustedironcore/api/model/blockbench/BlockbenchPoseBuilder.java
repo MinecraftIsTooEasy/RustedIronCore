@@ -9,6 +9,7 @@ final class BlockbenchPoseBuilder {
     final BlockbenchModel model;
     private final Map<String, BlockbenchTransform> transforms = new HashMap<>();
     private final Map<String, BlockbenchMatrix> matrices = new HashMap<>();
+    private final Map<String, BlockbenchMatrix> localMatrices = new HashMap<>();
 
     BlockbenchPoseBuilder(BlockbenchModel model) {
         this.model = model;
@@ -69,10 +70,14 @@ final class BlockbenchPoseBuilder {
                 node.isInteraction()
                         ? BlockbenchQuaternion.fromEuler(parent.rotation().toEuler().multiply(-1))
                         : t.rotation();
-        matrix =
-                parent.multiply(
-                        BlockbenchMatrix.transform(
-                                node.origin(), t.position(), rotation, t.scale()));
+        BlockbenchMatrix local = BlockbenchMatrix.transform(
+                node.origin(), t.position(), rotation, t.scale());
+        matrix = parent.multiply(local);
+        if (node.parent() != null && (node.type().equals("armature") || node.type().equals("armature_bone")))
+            local = BlockbenchMatrix.transform(BlockbenchVector.ZERO,
+                    this.model.nodes().get(node.parent()).origin(),
+                    BlockbenchQuaternion.IDENTITY, BlockbenchVector.ONE).multiply(local);
+        this.localMatrices.put(id, local);
         matrices.put(id, matrix);
         return matrix;
     }
@@ -89,6 +94,6 @@ final class BlockbenchPoseBuilder {
                     node.id(),
                     node.visible() && (node.parent() == null || visible.get(node.parent())));
         }
-        return new BlockbenchPose(matrices, visible);
+        return new BlockbenchPose(matrices, visible, this.localMatrices);
     }
 }

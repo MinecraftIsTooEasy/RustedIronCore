@@ -6,12 +6,30 @@
 
 在模组的公共初始化路径注册一次，客户端和服务端使用相同 ID。MITE 的自定义包通道上限为 20 个字符，包含冒号和命名空间；通道 ID 与翻译键相互独立。
 
-```java
-public static final HudChannel HUD = HudChannel.register(new ResourceLocation("example", "hud"));
+各代码块可分别保存为同名 Java 文件。公共初始化时首次访问 `ExampleHud.HUD` 完成注册；后续示例的 `hud` 参数传入这一通道，方法在对应游戏事件中按需调用。
 
-HUD.showActionBar(player, TextComponent.translatable("example.hint.ingredients", 3));
-HUD.showSystemMessage(player, TextComponent.translatable("example.message.ready"));
-HUD.displayMessage(player, TextComponent.literal("Message"), true);
+```java
+import moddedmite.rustedironcore.api.chat.TextComponent;
+import moddedmite.rustedironcore.api.hud.HudChannel;
+import net.minecraft.EntityPlayer;
+import net.minecraft.ResourceLocation;
+
+public final class ExampleHud {
+
+    public static final HudChannel HUD = HudChannel.register(new ResourceLocation("example", "hud"));
+
+    public static void showIngredients(EntityPlayer player) {
+        HUD.showActionBar(player, TextComponent.translatable("example.hint.ingredients", 3));
+    }
+
+    public static void showReady(EntityPlayer player) {
+        HUD.showSystemMessage(player, TextComponent.translatable("example.message.ready"));
+    }
+
+    public static void showMessage(EntityPlayer player) {
+        HUD.displayMessage(player, TextComponent.literal("Message"), true);
+    }
+}
 ```
 
 公共 API 位于 `moddedmite.rustedironcore.api.hud`；客户端 API 位于 `moddedmite.rustedironcore.client.api.hud`。文本使用现有的 `api.chat.TextComponent`，保留颜色、样式、拼接、嵌套翻译参数和按键名称。具有命令上下文的文本在服务器为目标玩家解析；普通翻译在客户端按玩家语言显示。
@@ -31,13 +49,30 @@ Action Bar 保留 MITE 与 1.21.1 一致的位置和计时路径：持续 60 tic
 `HotbarHint.register(id)` 和 `register(id, repeatDelayTicks)` 继续使用原版快捷栏上方位置。注册时可增加 `HintPosition`，选择预设或设置自己的锚点和偏移：
 
 ```java
-public static final HotbarHint HINT = HotbarHint.register(
-        new ResourceLocation("example", "hint"),
-        HintPosition.TOP_CENTER.offset(0, 12));
+import moddedmite.rustedironcore.api.chat.TextComponent;
+import moddedmite.rustedironcore.api.hud.HintPosition;
+import moddedmite.rustedironcore.api.hud.HotbarHint;
+import net.minecraft.EntityPlayer;
+import net.minecraft.ResourceLocation;
 
-HINT.showTranslated(player, "example.hint.ingredients", 3);
-HINT.show(player, TextComponent.translatable("example.hint.ready"));
-HINT.clear(player);
+public final class ExampleHints {
+
+    // 公共初始化时首次访问 HINT，注册一次。
+    public static final HotbarHint HINT = HotbarHint.register(
+            new ResourceLocation("example", "hint"), HintPosition.TOP_CENTER.offset(0, 12));
+
+    public static void showIngredients(EntityPlayer player) {
+        HINT.showTranslated(player, "example.hint.ingredients", 3);
+    }
+
+    public static void showReady(EntityPlayer player) {
+        HINT.show(player, TextComponent.translatable("example.hint.ready"));
+    }
+
+    public static void clear(EntityPlayer player) {
+        HINT.clear(player);
+    }
+}
 ```
 
 也可用 `register(id, position, repeatDelayTicks)` 指定重复间隔。位置会随提示从服务器传输，MOD 不需要另写网络包或渲染类。
@@ -60,10 +95,22 @@ HINT.clear(player);
 ## 标题
 
 ```java
-HUD.setTitleTimes(player, 10, 70, 20);
-HUD.setSubtitle(player, TextComponent.translatable("example.subtitle"));
-HUD.setTitle(player, TextComponent.translatable("example.title"));
-HUD.clearTitles(player, false);
+import moddedmite.rustedironcore.api.chat.TextComponent;
+import moddedmite.rustedironcore.api.hud.HudChannel;
+import net.minecraft.EntityPlayer;
+
+public final class ExampleTitles {
+
+    public static void show(HudChannel hud, EntityPlayer player) {
+        hud.setTitleTimes(player, 10, 70, 20);
+        hud.setSubtitle(player, TextComponent.translatable("example.subtitle"));
+        hud.setTitle(player, TextComponent.translatable("example.title"));
+    }
+
+    public static void clear(HudChannel hud, EntityPlayer player) {
+        hud.clearTitles(player, false);
+    }
+}
 ```
 
 标题使用原版中央位置、大标题 4 倍和副标题 2 倍比例、淡入/停留/淡出。默认时长为 10/70/20 tick。修改时间时传负数会保留该项；更新副标题不重启计时，更新大标题会重启。`clearTitles(player, true)` 同时恢复默认时间。客户端可通过 `Hud.getTitles()` 直接操作这些状态。
@@ -71,10 +118,22 @@ HUD.clearTitles(player, false);
 ## Tab 页眉页脚
 
 ```java
-HUD.setTabHeaderAndFooter(player,
-        TextComponent.translatable("example.tab.header"),
-        TextComponent.translatable("example.tab.footer"));
-HUD.clearTabList(player);
+import moddedmite.rustedironcore.api.chat.TextComponent;
+import moddedmite.rustedironcore.api.hud.HudChannel;
+import net.minecraft.EntityPlayer;
+
+public final class ExampleTabList {
+
+    public static void show(HudChannel hud, EntityPlayer player) {
+        hud.setTabHeaderAndFooter(player,
+                TextComponent.translatable("example.tab.header"),
+                TextComponent.translatable("example.tab.footer"));
+    }
+
+    public static void clear(HudChannel hud, EntityPlayer player) {
+        hud.clearTabList(player);
+    }
+}
 ```
 
 文字支持换行和按窗口宽度自动换行，参与背景宽度和列表竖直位置计算。玩家行继续由 MITE 绘制，保留其等级、计分板、队伍名和延迟信息。显示条件沿用 MITE 的玩家列表规则。客户端入口为 `Hud.getTabList()`。
@@ -82,15 +141,34 @@ HUD.clearTabList(player);
 ## Boss 血条
 
 ```java
-ServerBossBar boss = HUD.createBossBar(
-        TextComponent.translatable("example.boss.name"),
-        BossBarColor.PURPLE, BossBarOverlay.NOTCHED_10);
-boss.addPlayer(serverPlayer);
-boss.setProgress(0.75F);
-boss.setDarkenScreen(true).setCreateWorldFog(true).setPlayBossMusic(true);
-boss.setVisible(false);
-boss.removePlayer(serverPlayer);
-boss.removeAllPlayers();
+import moddedmite.rustedironcore.api.chat.TextComponent;
+import moddedmite.rustedironcore.api.hud.BossBarColor;
+import moddedmite.rustedironcore.api.hud.BossBarOverlay;
+import moddedmite.rustedironcore.api.hud.HudChannel;
+import moddedmite.rustedironcore.api.hud.ServerBossBar;
+import net.minecraft.ServerPlayer;
+
+public final class ExampleBossBars {
+
+    public static ServerBossBar create(HudChannel hud, ServerPlayer player) {
+        ServerBossBar boss = hud.createBossBar(
+                TextComponent.translatable("example.boss.name"),
+                BossBarColor.PURPLE, BossBarOverlay.NOTCHED_10);
+        boss.setProgress(0.75F);
+        boss.setDarkenScreen(true).setCreateWorldFog(true).setPlayBossMusic(true);
+        boss.addPlayer(player);
+        return boss; // 宿主持有，后续按生命值更新进度。
+    }
+
+    public static void stopTracking(ServerBossBar boss, ServerPlayer player) {
+        boss.removePlayer(player);
+    }
+
+    public static void close(ServerBossBar boss) {
+        boss.setVisible(false);
+        boss.removeAllPlayers();
+    }
+}
 ```
 
 调用者负责维护玩家订阅，例如实体开始/停止追踪时添加/移除玩家，实体移除时清理订阅。不可变 UUID 标识每条血条；名字、进度、样式和环境属性分别增量同步，隐藏期间保留状态，再显示时发送完整状态。
@@ -100,11 +178,25 @@ boss.removeAllPlayers();
 ## Toast 与自定义通知
 
 ```java
-HUD.showToast(player, new SystemToastData(
-        new ResourceLocation("example", "notice"),
-        TextComponent.translatable("example.notice.title"),
-        TextComponent.translatable("example.notice.message")));
-HUD.removeToast(player, new ResourceLocation("example", "notice"));
+import moddedmite.rustedironcore.api.chat.TextComponent;
+import moddedmite.rustedironcore.api.hud.HudChannel;
+import moddedmite.rustedironcore.api.hud.SystemToastData;
+import net.minecraft.EntityPlayer;
+import net.minecraft.ResourceLocation;
+
+public final class ExampleSystemToasts {
+
+    public static void show(HudChannel hud, EntityPlayer player) {
+        hud.showToast(player, new SystemToastData(
+                new ResourceLocation("example", "notice"),
+                TextComponent.translatable("example.notice.title"),
+                TextComponent.translatable("example.notice.message")));
+    }
+
+    public static void remove(HudChannel hud, EntityPlayer player) {
+        hud.removeToast(player, new ResourceLocation("example", "notice"));
+    }
+}
 ```
 
 系统通知默认显示 5000 毫秒，可通过完整 `SystemToastData` 构造器指定显示时间和多行模式。相同 token 更新现有系统通知；只有标题时按 1.21.1 在通知内垂直居中，客户端可调用 `SystemToast.forceHide()` 提前隐藏。队列沿用原版的五个 32 像素槽位，支持占用多个连续槽位、600 毫秒平方曲线动画和原版进出音效。通知从屏幕右上方出现，也可在菜单界面绘制；隐藏 HUD 时停止绘制。
@@ -112,24 +204,71 @@ HUD.removeToast(player, new ResourceLocation("example", "notice"));
 客户端可直接添加 `SystemToast`、`AdvancementToast`、`RecipeToast`、`TutorialToast`，或实现 `Toast`。进度样式包含挑战音效和长标题切换，配方样式合并并轮换图标，教程样式支持图标、进度条和手动隐藏。它们提供显示能力，模组继续负责自己的成就、配方解锁和教程逻辑。
 
 ```java
-Hud.getToasts().addToast(new AdvancementToast(
-        new ResourceLocation("example", "achievement"),
-        TextComponent.translatable("example.achievement.name"),
-        iconStack, AdvancementToastFrame.CHALLENGE));
+import moddedmite.rustedironcore.api.chat.TextComponent;
+import moddedmite.rustedironcore.client.api.hud.AdvancementToast;
+import moddedmite.rustedironcore.client.api.hud.AdvancementToastFrame;
+import moddedmite.rustedironcore.client.api.hud.Hud;
+import net.minecraft.ItemStack;
+import net.minecraft.ResourceLocation;
+
+public final class ExampleAdvancementToasts {
+
+    // 仅在客户端调用。
+    public static void show(ItemStack iconStack) {
+        Hud.getToasts().addToast(new AdvancementToast(
+                new ResourceLocation("example", "achievement"),
+                TextComponent.translatable("example.achievement.name"),
+                iconStack, AdvancementToastFrame.CHALLENGE));
+    }
+}
 ```
 
 需要从服务器发送自定义 Toast 时，在公共代码声明 `ToastType<T>` 的读取和写入函数，在客户端初始化时注册工厂。自定义数据由模组定义；其中含选择器、计分板或 NBT 等命令上下文文本时，调用者应在发送前使用 `ChatComponents.resolveFor(text, source, player)` 解析。`showToast(player, SystemToastData)` 已自动完成标题和正文的上下文解析，普通翻译仍留到客户端处理。
 
 ```java
-public static final ToastType<MyNotice> NOTICE = new ToastType<>(
-        new ResourceLocation("example", "notice"),
-        MyNotice::read, (buffer, notice) -> notice.write(buffer));
+import moddedmite.rustedironcore.api.hud.HudChannel;
+import moddedmite.rustedironcore.api.hud.ToastType;
+import moddedmite.rustedironcore.network.PacketByteBuf;
+import net.minecraft.ResourceLocation;
+import net.minecraft.ServerPlayer;
 
-// 仅客户端初始化：MyToast 实现 Toast。
-Hud.getToasts().registerType(NOTICE, MyToast::new);
+import java.util.function.BiConsumer;
+import java.util.function.Function;
 
-// 服务端：复用 HUD 通道，不需要另写网络包。
-HUD.showToast(serverPlayer, NOTICE, notice);
+public final class ExampleNotices<T> {
+
+    private final ToastType<T> type;
+
+    // 公共初始化时创建一次，传入所属模组数据类型的读写函数；两端使用同一 ID。
+    public ExampleNotices(Function<PacketByteBuf, T> reader, BiConsumer<PacketByteBuf, T> writer) {
+        this.type = new ToastType<>(new ResourceLocation("example", "notice"), reader, writer);
+    }
+
+    public ToastType<T> type() {
+        return this.type;
+    }
+
+    public void show(HudChannel hud, ServerPlayer player, T notice) {
+        hud.showToast(player, this.type, notice);
+    }
+}
+```
+
+客户端初始化时，将上述 `type()` 和所属模组的 Toast 构造函数传入以下方法。数据的具体类型、读写函数与 Toast 实现由所属模组提供：
+
+```java
+import moddedmite.rustedironcore.api.hud.ToastType;
+import moddedmite.rustedironcore.client.api.hud.Hud;
+import moddedmite.rustedironcore.client.api.hud.Toast;
+
+import java.util.function.Function;
+
+public final class ExampleNoticeClient {
+
+    public static <T> void register(ToastType<T> type, Function<T, Toast> factory) {
+        Hud.getToasts().registerType(type, factory);
+    }
+}
 ```
 
 `Toast.render` 接收 `HudGraphics`、管理器和完全滑入后的已显示毫秒数，返回 `SHOW` 或 `HIDE`。可自定义尺寸、token、文字、纹理、物品图标和显示条件；高度按 32 像素向上取整，最多占用五个槽位。`HudGraphics` 提供结构化文本绘制、换行、任意尺寸贴图 UV、矩形、物品和矩阵接口。`Hud.getToasts().setNotificationDisplayTimeMultiplier(...)` 调整原版通知模板的时长。

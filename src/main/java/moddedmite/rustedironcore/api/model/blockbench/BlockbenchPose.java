@@ -13,6 +13,7 @@ public final class BlockbenchPose {
 
     private final Map<String, BlockbenchMatrix> matrices;
     private final Map<String, Boolean> visibility;
+    private final Map<String, BlockbenchMatrix> localMatrices;
     private final Map<String, List<? extends BlockbenchPrimitive>> geometry = new HashMap<>();
 
     synchronized List<? extends BlockbenchPrimitive> cachedGeometry(
@@ -20,9 +21,15 @@ public final class BlockbenchPose {
         return this.geometry.computeIfAbsent(node.id(), ignored -> List.copyOf(bake.get()));
     }
 
-    BlockbenchPose(Map<String, BlockbenchMatrix> matrices, Map<String, Boolean> visibility) {
+    BlockbenchPose(Map<String, BlockbenchMatrix> matrices, Map<String, Boolean> visibility,
+                   Map<String, BlockbenchMatrix> localMatrices) {
         this.matrices = Map.copyOf(matrices);
         this.visibility = Map.copyOf(visibility);
+        this.localMatrices = Map.copyOf(localMatrices);
+    }
+
+    BlockbenchMatrix localMatrix(String node) {
+        return this.localMatrices.get(node);
     }
 
     /**

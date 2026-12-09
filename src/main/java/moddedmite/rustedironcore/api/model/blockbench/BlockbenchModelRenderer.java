@@ -166,19 +166,21 @@ public final class BlockbenchModelRenderer {
         TextureSamplingState.push(material.isItemMipmapped());
         try {
             GL11.glEnable(GL11.GL_NORMALIZE);
-            if (material == JsonModelRenderType.SOLID) GL11.glDisable(GL11.GL_ALPHA_TEST);
-            else {
-                GL11.glEnable(GL11.GL_ALPHA_TEST);
-                GL11.glAlphaFunc(GL11.GL_GEQUAL, 0.1F);
+            if (!GlintPipeline.isRendering() && !OutlinePipeline.isCapturing()) {
+                if (material == JsonModelRenderType.SOLID) GL11.glDisable(GL11.GL_ALPHA_TEST);
+                else {
+                    GL11.glEnable(GL11.GL_ALPHA_TEST);
+                    GL11.glAlphaFunc(GL11.GL_GEQUAL, 0.1F);
+                }
+                if (material.isTranslucent()) {
+                    GL11.glEnable(GL11.GL_BLEND);
+                    GL14.glBlendFuncSeparate(
+                            GL11.GL_SRC_ALPHA,
+                            GL11.GL_ONE_MINUS_SRC_ALPHA,
+                            GL11.GL_ONE,
+                            GL11.GL_ONE_MINUS_SRC_ALPHA);
+                } else GL11.glDisable(GL11.GL_BLEND);
             }
-            if (material.isTranslucent()) {
-                GL11.glEnable(GL11.GL_BLEND);
-                GL14.glBlendFuncSeparate(
-                        GL11.GL_SRC_ALPHA,
-                        GL11.GL_ONE_MINUS_SRC_ALPHA,
-                        GL11.GL_ONE,
-                        GL11.GL_ONE_MINUS_SRC_ALPHA);
-            } else GL11.glDisable(GL11.GL_BLEND);
             try (BlockbenchRenderBatch batch = new BlockbenchRenderBatch(tessellator, textures, tint, color)) {
                 for (BlockbenchNode node : model.nodes().values()) {
                     if (!pose.isVisible(node.id())

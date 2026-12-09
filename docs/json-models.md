@@ -15,11 +15,30 @@
 
 标准 JSON 引用不带 `.json`；完整写出 `block/`、`item/` 可以避免路径歧义。BB/AJ 资源管理器使用另一种契约：ID 包含 `models/` 和文件扩展名。
 
-假设 `deviceBlock`、`deviceItem` 已由模组注册，监听器回调可以这样绑定：
+将以下示例保存为 `DeviceModels.java`。客户端初始化时通过 `Handlers.JsonModel.register(new DeviceModels(deviceBlock, deviceItem))` 添加监听器，传入模组已注册的方块和物品：
 
 ```java
-registry.registerBlockState(deviceBlock, "example:device");
-registry.registerItemModel(deviceItem, "example:item/device");
+import moddedmite.rustedironcore.api.event.listener.IJsonModelListener;
+import moddedmite.rustedironcore.api.model.JsonModelRegistry;
+import net.minecraft.Block;
+import net.minecraft.Item;
+
+public final class DeviceModels implements IJsonModelListener {
+
+    private final Block deviceBlock;
+    private final Item deviceItem;
+
+    public DeviceModels(Block deviceBlock, Item deviceItem) {
+        this.deviceBlock = deviceBlock;
+        this.deviceItem = deviceItem;
+    }
+
+    @Override
+    public void onJsonModelRegister(JsonModelRegistry registry) {
+        registry.registerBlockState(this.deviceBlock, "example:device");
+        registry.registerItemModel(this.deviceItem, "example:item/device");
+    }
+}
 ```
 
 世界方块与物品显示分别注册；方块的非零原生 render type 不妨碍显式 JSON 绑定。只有一个固定世界模型时，也可以使用 `registerBlockModel(deviceBlock, "example:block/device")`。带 metadata 的重载可分别绑定原生子类型。
