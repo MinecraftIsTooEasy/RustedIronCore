@@ -6,8 +6,10 @@ import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 public final class JsonModelElement {
 
@@ -22,6 +24,11 @@ public final class JsonModelElement {
     private final EnumMap<JsonModelDirection, JsonModelFace> faces;
     private final boolean shade;
     private final int lightEmission;
+    private final Map<JsonQuadKey, JsonBakedQuad> bakedFaces = new HashMap<>();
+
+    synchronized JsonBakedQuad bakedFace(JsonQuadKey key, Supplier<JsonBakedQuad> bake) {
+        return this.bakedFaces.computeIfAbsent(key, ignored -> bake.get());
+    }
 
     private JsonModelElement(String name, float fromX, float fromY, float fromZ,
                              float toX, float toY, float toZ, JsonModelRotation rotation,

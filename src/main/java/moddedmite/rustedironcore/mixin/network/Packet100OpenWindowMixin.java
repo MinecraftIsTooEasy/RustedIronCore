@@ -17,8 +17,15 @@ public abstract class Packet100OpenWindowMixin {
     @Shadow
     public int inventoryType;
 
+    @Shadow
+    public boolean has_set_coords;
+
     @Inject(method = "hasCoords", at = @At("HEAD"), cancellable = true)
     private void useRegisteredLayout(CallbackInfoReturnable<Boolean> cir) {
+        if (this.inventoryType == -1) {
+            cir.setReturnValue(this.has_set_coords);
+            return;
+        }
         WindowType type = WindowTypes.get(this.inventoryType);
         if (type != null) cir.setReturnValue(type.hasCoordinates());
     }

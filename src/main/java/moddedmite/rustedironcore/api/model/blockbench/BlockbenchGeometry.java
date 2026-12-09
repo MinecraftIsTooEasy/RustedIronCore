@@ -50,8 +50,8 @@ public final class BlockbenchGeometry {
             BlockbenchNode node,
             BlockbenchGeometryContext context) {
         return switch (node.type()) {
-            case "cube" -> bakeCube(model, pose, node);
-            case "mesh" -> BlockbenchMesh.bake(model, pose, node);
+            case "cube" -> pose.cachedGeometry(node, () -> bakeCube(model, pose, node));
+            case "mesh" -> pose.cachedGeometry(node, () -> BlockbenchMesh.bake(model, pose, node));
             case "billboard" -> BlockbenchBillboard.bake(model, pose, node, context);
             case "texture_mesh", "generated_item_mesh" ->
                     BlockbenchTextureMesh.bake(model, pose, node, context.images());
@@ -134,6 +134,26 @@ public final class BlockbenchGeometry {
 
     public static List<BlockbenchQuad> bakeCube(
             BlockbenchModel model, BlockbenchPose pose, BlockbenchNode node) {
+        // CubePreviewController keeps its geometry/UV buffers separate from Object3D transforms.
+        List<? extends BlockbenchPrimitive> local = model.cachedGeometry(
+                node.id(), node.source(), () -> bakeCubeGeometry(model, node));
+        BlockbenchMatrix matrix = pose.matrix(node.id());
+        List<BlockbenchQuad> result = new ArrayList<>(local.size());
+        for (BlockbenchPrimitive primitive : local) {
+            BlockbenchQuad quad = (BlockbenchQuad) primitive;
+            List<BlockbenchVector> vertices = quad.vertices().stream()
+                    .map(point -> matrix.transform(point).multiply(1.0 / 16)).toList();
+            BlockbenchVector normal = vertices.get(1).subtract(vertices.get(0))
+                    .cross(vertices.get(2).subtract(vertices.get(0)));
+            if (normal.length() == 0) continue;
+            result.add(new BlockbenchQuad(
+                    quad.nodeId(), quad.textureIndex(), vertices, quad.uv(), normal.normalize(),
+                    quad.tintIndex(), quad.shade(), quad.lightEmission()));
+        }
+        return result;
+    }
+
+    private static List<BlockbenchQuad> bakeCubeGeometry(BlockbenchModel model, BlockbenchNode node) {
         JsonObject cube = node.source();
         BlockbenchVector from = BlockbenchModelLoader.vector(cube, "from", BlockbenchVector.ZERO),
                 to = BlockbenchModelLoader.vector(cube, "to", BlockbenchVector.ZERO);
@@ -163,9 +183,7 @@ public final class BlockbenchGeometry {
                 throw new IllegalArgumentException(
                         "Missing cube face UV: " + node.id() + "/" + name);
             List<BlockbenchVector> vertices =
-                    vertices(from, to, direction).stream()
-                            .map(p -> pose.matrix(node.id()).transform(p).multiply(1.0 / 16))
-                            .toList();
+                    vertices(from, to, direction);
             BlockbenchVector a = vertices.get(1).add(vertices.get(0).multiply(-1)),
                     b = vertices.get(2).add(vertices.get(0).multiply(-1));
             BlockbenchVector normal =

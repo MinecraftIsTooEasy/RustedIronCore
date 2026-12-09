@@ -32,7 +32,7 @@ public class Network {
 
     /**
      * Advances the player's native container session ID (1-100) and returns the new value.
-     * This is distinct from Packet100OpenWindow.inventoryType: a fixed kind of screen.
+     * This is distinct from the named screen type or a legacy Packet100OpenWindow.inventoryType.
      * Use {@link WindowTypes} to send the opening packet
      * and attach container synchronization.
      */

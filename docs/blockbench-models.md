@@ -36,6 +36,14 @@ BlockbenchModelRenderer.render(
 
 绘制前原生 `Tessellator` 必须处于空闲状态。`packedLight` 使用原生天空光/方块光打包值，`0xF000F0` 为满亮；`tintIndex` 回调返回 RGB，末尾的 `color` 参数为 ARGB。需要半透明实体外观时还应选择 `TRANSLUCENT` 材质。该接口不自动注册实体渲染器，也不修改实体的 AI、碰撞或掉落。
 
+相同 `BlockbenchPose` 会缓存 cube/mesh 的不可变顶点、UV 和法线；姿态改变时生成新缓存，旧姿态随宿主释放后可被回收。多个实例共享同一静态姿态，或明确采用相同动画时间时，可复用姿态以避免重复烘焙，不能共享本来应该独立的动画状态。相机相关的 billboard 几何仍按当前视角计算。
+
+Cube 的几何、面材质和 UV 在模型层保存，姿态采样只应用节点矩阵，不重新解析面 JSON 或生成不变 UV。这个划分对应 Blockbench 的 `CubePreviewController.setup/updateGeometry/updateFaces/updateUV` 与独立的 `updateTransform`；MITE 后端通过 Tessellator 提交转换后的顶点。
+
+骨骼层级顺序、子节点索引和静止变换随模型定义共享。动画更新只使发生变化的节点及其后代矩阵失效，保留无关分支的结果；IK、蒙皮与多动画层仍按原顺序计算，不合并不同宿主的动画状态。
+
+绘制会按原顺序合并连续的相同纹理、拓扑与 shade 状态，颜色、法线、亮度及自发光保留逐顶点数据，不跨越自定义节点、billboard、描边或附魔闪光的绘制边界。纹理解析器的 `bind` 在每个批次开始调用；不要依赖每个面单独调用一次来推进时间或改变宿主状态。
+
 ## 几何、姿态与表达式
 
 读取 `.bbmodel` 4.x 内嵌骨骼和旧关键帧轴方向，以及 5.x 的独立 `groups` / `outliner`。内置 cube、真实三角形/四边形 mesh、group、locator、null object、armature 和 armature bone。支持 Box UV、镜像、UV 旋转、膨胀、拉伸、重缩放、逐面 shade/emission、平滑法线、IK 与四权重蒙皮；位置和法线都参与骨骼变形。`BlockbenchGeometry.bake` 返回 `BlockbenchPrimitive` 集合。
@@ -110,3 +118,5 @@ JS 版本和许可证见 `assets/rusted_iron_core/runtime/THIRD-PARTY.md`。在 
 - [Blockbench 官方源码](https://github.com/JannisX11/blockbench)
 - [Animated Java 官方源码](https://github.com/Animated-Java/animated-java)
 - 地形、透明合成、显示实体、描边和闪光依据官方映射 Minecraft 1.21.1 源码及原始 shader。
+
+本轮渲染结构核对固定到 [Blockbench `a9603c8`](https://github.com/JannisX11/blockbench/tree/a9603c8f144de07ef2fad03102fe0ef648ff014e) 的 `js/outliner/types/cube.js` 与 `js/animations/animation_mode.js`，以及 [Animated Java `a04c17b`](https://github.com/Animated-Java/animated-java/tree/a04c17ba85b339b31c3313df42e64eae12eed07f) 的 `src/systems/animationRenderer.ts`。前者维护几何/UV缓冲、按节点叠加动画后统一更新世界矩阵；后者区分静态与动态节点并保留采样矩阵。RIC 的缓存与分支矩阵更新适配这些职责；资源加载、原生光照、双图集和 Tessellator 提交属于 MITE 适配层，不宣称与编辑器 THREE 后端逐行相同。

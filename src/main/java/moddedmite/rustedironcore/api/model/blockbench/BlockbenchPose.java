@@ -1,8 +1,10 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * Immutable evaluated rig; coordinates stay in Blockbench pixels until vertex emission.
@@ -11,6 +13,12 @@ public final class BlockbenchPose {
 
     private final Map<String, BlockbenchMatrix> matrices;
     private final Map<String, Boolean> visibility;
+    private final Map<String, List<? extends BlockbenchPrimitive>> geometry = new HashMap<>();
+
+    synchronized List<? extends BlockbenchPrimitive> cachedGeometry(
+            BlockbenchNode node, Supplier<List<? extends BlockbenchPrimitive>> bake) {
+        return this.geometry.computeIfAbsent(node.id(), ignored -> List.copyOf(bake.get()));
+    }
 
     BlockbenchPose(Map<String, BlockbenchMatrix> matrices, Map<String, Boolean> visibility) {
         this.matrices = Map.copyOf(matrices);

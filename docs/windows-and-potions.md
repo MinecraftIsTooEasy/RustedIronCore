@@ -6,17 +6,19 @@
 
 ## 窗口的两个编号
 
-`Packet100OpenWindow.inventoryType` 表示界面种类，客户端与服务端必须使用相同的固定编号。原生类型常量位于 `Packet100OpenWindow.TYPE_*`，占用 0–13。模组类型可使用 14–255，但必须避开没有接入 RIC 的旧模组所占编号，例如 MITE-ITE 的锻造台使用 14。
+新窗口通过完整名称（例如 `example:properties`）识别界面种类。RIC 在自己的 `RIC:open_window` 通道中发送名称，客户端用本地同名注册项选择界面工厂；没有全局窗口类型数字，也不需要分配或协商原生字节编号。两端注册顺序不同不会影响匹配。
+
+`Packet100OpenWindow.inventoryType` 是原生及旧模组使用的窗口类型数字。原生类型占用 0–13，旧模组可能写死其他数字，例如 MITE-ITE 的锻造台使用 14。RIC 的新接口不占用这些数字，因此不会与这些固定编号争用。
 
 `ServerPlayer.currentWindowId` / `Container.windowId` 表示一次打开窗口的会话，原生按 1–100 循环，用于匹配点击、物品同步和关闭数据包。`Network.nextWindowId(player)` 推进该会话编号，不负责分配界面种类。
 
 ### 注册与打开
 
-公共初始化时在两端注册同一类型。名称和数字都不能重复；RIC 不按模组加载顺序自动分配窗口类型，也不替换原生 0–13 的处理。
+公共初始化时在两端注册同一名称及坐标布局。名称必须唯一；`example:properties` 和 `another:properties` 是两个不同类型。
 
 ```java
 public static final WindowType PROPERTIES =
-        WindowTypes.register(new ResourceLocation("example", "properties"), 30);
+        WindowTypes.register(new ResourceLocation("example", "properties"));
 ```
 
 客户端初始化时注册界面工厂，公共注册类不引用客户端 GUI 类：
@@ -25,7 +27,9 @@ public static final WindowType PROPERTIES =
 ClientWindowRegistry.register(PROPERTIES, (player, packet) -> new PropertiesScreen(player));
 ```
 
-工厂返回 `GuiContainer`，内部创建与服务端槽位布局相同的 `Container`。RIC 设置客户端的 `openContainer` 和 `windowId`，再显示界面，不需要模组单独注入 `Packet100OpenWindow`。
+工厂返回 `GuiContainer`，内部创建与服务端槽位布局相同的 `Container`。RIC 校验槽位数量，设置客户端的 `openContainer` 和 `windowId`，再显示界面，不需要模组单独注入 `Packet100OpenWindow`。
+
+为保持已有工厂签名，`packet` 参数继续使用 `Packet100OpenWindow` 承载开窗信息。名称方式下它只是本地数据视图，不会作为原生开窗包发送：`inventoryType` 为 -1，窗口身份来自注册的 `WindowType`。`packet.hasCoords()` 反映数据是否携带坐标，坐标值仍从 `packet.x/y/z` 读取。
 
 服务端在完成权限与交互检查后打开新容器：
 
@@ -37,11 +41,11 @@ WindowTypes.open(player, PROPERTIES, new PropertiesContainer(player), "example.p
 
 `open` 需要新建的 `Container`，不能传玩家当前的 `openContainer` 或原生 `inventoryContainer`。距离、方块存在性和权限由调用方及 `Container.canInteractWith` 负责，RIC 不绕过这些条件。
 
-方块窗口可通过 `WindowTypes.register(id, number, true)` 声明携带坐标，使用带 `x, y, z` 的 `open` 重载。客户端从 `packet.x/y/z` 读取坐标。两端的坐标布局声明也必须一致，否则原生包无法正确解码。
+方块窗口可通过 `WindowTypes.register(id, true)` 声明携带坐标，使用带 `x, y, z` 的 `open` 重载。客户端从 `packet.x/y/z` 读取坐标。开窗包包含坐标标志，RIC 在调用工厂前验证它与客户端注册声明一致。
 
 ```java
 public static final WindowType MACHINE =
-        WindowTypes.register(new ResourceLocation("example", "machine"), 31, true);
+        WindowTypes.register(new ResourceLocation("example", "machine"), true);
 
 // 客户端初始化；MachineScreen 内部建立相同槽位布局的容器。
 ClientWindowRegistry.register(MACHINE, (player, packet) ->
@@ -52,16 +56,22 @@ WindowTypes.open(player, MACHINE, new MachineContainer(player, x, y, z),
         "container.example.machine", false, x, y, z);
 ```
 
-重复编号检测覆盖通过此 API 注册的类型；无法自动识别旧模组私有 Mixin 中写死的编号。跨端未注册、编号或布局不一致不会由本 API 自动协商。
+两端必须包含支持名称开窗协议的 RIC 构建，并注册相同名称及坐标布局。客户端缺少类型、缺少界面工厂、布局声明或槽位数量不一致时会明确报错，不按其他类型打开，也不回退到固定数字。协议每次开窗都发送完整名称，不缓存连接或世界专属的数字映射；重连、切换服务器和单人集成服务器不会残留映射。
 
 | 入口 | 返回值及失败条件 |
 | --- | --- |
-| `WindowTypes.register(name, number[, coordinates])` | 返回 `WindowType`；重复名称、重复数字或数字超出 14–255 时抛出 `IllegalArgumentException` |
-| `WindowTypes.get(name)` / `get(number)` | 返回注册类型；不存在时为 `null`，原生 0–13 也返回 `null` |
+| `WindowTypes.register(name[, coordinates])` | 返回按名称传输的 `WindowType`；重复名称抛出 `IllegalArgumentException` |
+| `WindowTypes.get(name)` | 返回注册类型；不存在时为 `null` |
+| `WindowType.hasFixedNetworkId()` | 新接口注册的类型返回 `false` |
+| `WindowType.networkId()` | 仅用于显式数字注册的类型；名称类型调用时抛出 `IllegalStateException` |
 | `ClientWindowRegistry.register(type, factory)` | 重复工厂抛出 `IllegalArgumentException`；工厂必须返回非空 `GuiContainer` |
 | `WindowTypes.open(...)` | 无返回值；坐标重载与声明不符、重复使用已打开容器或超出包长度限制时抛出 `IllegalArgumentException` |
 
-已注册的窗口没有客户端工厂时会抛出 `IllegalStateException`。未通过 RIC 注册的类型继续由原生或旧模组的窗口处理路径负责。`requireRegistered` 和 `handleOpenWindow` 标记为内部桥接方法，普通模组通过上表入口接入。
+客户端类型、工厂、坐标布局及槽位数量不匹配时抛出 `IllegalStateException`。`requireRegistered` 和 `handleOpenWindow` 标记为内部桥接方法，普通模组通过上表入口接入。
+
+### 旧数字接口
+
+`WindowTypes.register(name, number[, coordinates])` 保留用于明确需要原生开窗包的接入，数字范围为 14–255。`WindowTypes.get(number)` 仅查询这些显式数字注册项；原生类型、名称类型及未注册数字返回 `null`。该旧路径只检查 RIC 已知的数字占用，无法发现旧模组私有 Mixin 写死的编号。新窗口优先使用上面的名称接口。
 
 ## 药水效果 ID
 

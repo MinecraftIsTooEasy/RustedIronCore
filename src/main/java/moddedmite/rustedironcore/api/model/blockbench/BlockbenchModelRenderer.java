@@ -92,7 +92,7 @@ public final class BlockbenchModelRenderer {
      *
      * @param model       shared project definition
      * @param pose        evaluated state belonging to the same model
-     * @param textures    binds each primitive's texture; texture UV mapping follows each bind
+     * @param textures    binds each ordered texture batch; texture UV mapping follows each bind
      * @param material    alpha/blend and texture-sampling contract
      * @param packedLight native packed sky/block light, for example {@code 0xF000F0} for full light
      * @param tint        RGB color for a tint index; no alpha channel
@@ -138,61 +138,73 @@ public final class BlockbenchModelRenderer {
                         GL11.GL_ONE,
                         GL11.GL_ONE_MINUS_SRC_ALPHA);
             } else GL11.glDisable(GL11.GL_BLEND);
-            for (BlockbenchNode node : model.nodes().values()) {
-                if (!pose.isVisible(node.id())
-                        || !appearance.isVisible(node)
-                        || node.type().equals("group")
-                        || node.type().equals("armature")
-                        || node.type().equals("armature_bone")
-                        || node.type().equals("locator")
-                        || node.type().equals("null_object")
-                        || node.type().equals("bounding_box")
-                        || node.isInteraction()) continue;
-                GL11.glPushMatrix();
-                GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
-                try {
-                    applyBillboard(appearance.billboard(node), context);
-                    drawNode(
-                            model,
-                            node,
-                            pose,
-                            textures,
-                            packedLight,
-                            tint,
-                            appearance,
-                            context,
-                            color);
-                    if (appearance.isEnchanted(node))
-                        GlintPipeline.render(
-                                false,
-                                () ->
-                                        drawNode(
-                                                model,
-                                                node,
-                                                pose,
-                                                textures,
-                                                packedLight,
-                                                tint,
-                                                appearance,
-                                                context,
-                                                color));
-                    if (appearance.isGlowing(node))
-                        OutlinePipeline.capture(
-                                appearance.glowColor(node),
-                                () ->
-                                        drawNode(
-                                                model,
-                                                node,
-                                                pose,
-                                                textures,
-                                                packedLight,
-                                                tint,
-                                                appearance,
-                                                context,
-                                                color));
-                } finally {
-                    GL11.glPopAttrib();
-                    GL11.glPopMatrix();
+            try (BlockbenchRenderBatch batch = new BlockbenchRenderBatch(tessellator, textures, tint, color)) {
+                for (BlockbenchNode node : model.nodes().values()) {
+                    if (!pose.isVisible(node.id())
+                            || !appearance.isVisible(node)
+                            || node.type().equals("group")
+                            || node.type().equals("armature")
+                            || node.type().equals("armature_bone")
+                            || node.type().equals("locator")
+                            || node.type().equals("null_object")
+                            || node.type().equals("bounding_box")
+                            || node.isInteraction()) continue;
+                    if ((node.type().equals("cube") || node.type().equals("mesh"))
+                            && appearance.billboard(node).equals("fixed")
+                            && !appearance.isEnchanted(node)
+                            && !appearance.isGlowing(node)) {
+                        appendGeometry(
+                                model, node, pose, appearance, packedLight,
+                                BlockbenchGeometryContext.DEFAULT, batch);
+                        continue;
+                    }
+                    batch.flush();
+                    GL11.glPushMatrix();
+                    GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+                    try {
+                        applyBillboard(appearance.billboard(node), context);
+                        drawNode(
+                                model,
+                                node,
+                                pose,
+                                textures,
+                                packedLight,
+                                tint,
+                                appearance,
+                                context,
+                                color);
+                        if (appearance.isEnchanted(node))
+                            GlintPipeline.render(
+                                    false,
+                                    () ->
+                                            drawNode(
+                                                    model,
+                                                    node,
+                                                    pose,
+                                                    textures,
+                                                    packedLight,
+                                                    tint,
+                                                    appearance,
+                                                    context,
+                                                    color));
+                        if (appearance.isGlowing(node))
+                            OutlinePipeline.capture(
+                                    appearance.glowColor(node),
+                                    () ->
+                                            drawNode(
+                                                    model,
+                                                    node,
+                                                    pose,
+                                                    textures,
+                                                    packedLight,
+                                                    tint,
+                                                    appearance,
+                                                    context,
+                                                    color));
+                    } finally {
+                        GL11.glPopAttrib();
+                        GL11.glPopMatrix();
+                    }
                 }
             }
             if (context.worldContext() != null) {
@@ -249,58 +261,42 @@ public final class BlockbenchModelRenderer {
             renderer.render(model, node, pose);
             return;
         }
-        DoubleBuffer view = BufferUtils.createDoubleBuffer(16);
-        GL11.glGetDouble(GL11.GL_MODELVIEW_MATRIX, view);
-        double[] values = new double[16];
-        view.get(values);
-        BlockbenchMatrix camera = BlockbenchMatrix.of(values).inverse();
-        BlockbenchGeometryContext geometryContext =
-                new BlockbenchGeometryContext(
-                        camera.transform(BlockbenchVector.ZERO).multiply(16),
-                        camera.rotation(),
-                        context.worldContext() == null
-                                ? BlockbenchQuaternion.IDENTITY
-                                : context.worldContext().modelToWorld().get().rotation(),
-                        BlockbenchModels.INSTANCE::image);
-        List<? extends BlockbenchPrimitive> primitives =
-                BlockbenchGeometry.bakeNode(model, pose, node, geometryContext);
+        BlockbenchGeometryContext geometryContext = BlockbenchGeometryContext.DEFAULT;
+        if (node.type().equals("billboard")) {
+            DoubleBuffer view = BufferUtils.createDoubleBuffer(16);
+            GL11.glGetDouble(GL11.GL_MODELVIEW_MATRIX, view);
+            double[] values = new double[16];
+            view.get(values);
+            BlockbenchMatrix camera = BlockbenchMatrix.of(values).inverse();
+            geometryContext = new BlockbenchGeometryContext(
+                    camera.transform(BlockbenchVector.ZERO).multiply(16),
+                    camera.rotation(),
+                    context.worldContext() == null
+                            ? BlockbenchQuaternion.IDENTITY
+                            : context.worldContext().modelToWorld().get().rotation(),
+                    BlockbenchModels.INSTANCE::image);
+        } else if (node.type().equals("texture_mesh") || node.type().equals("generated_item_mesh")) {
+            geometryContext = new BlockbenchGeometryContext(
+                    BlockbenchGeometryContext.DEFAULT.cameraPosition(),
+                    BlockbenchQuaternion.IDENTITY, BlockbenchQuaternion.IDENTITY,
+                    BlockbenchModels.INSTANCE::image);
+        }
         if (node.type().equals("billboard")) GL11.glDisable(GL11.GL_CULL_FACE);
+        try (BlockbenchRenderBatch batch = new BlockbenchRenderBatch(tessellator, textures, tint, color)) {
+            appendGeometry(model, node, pose, appearance, packedLight, geometryContext, batch);
+        }
+    }
+
+    private static void appendGeometry(
+            BlockbenchModel model, BlockbenchNode node, BlockbenchPose pose,
+            BlockbenchAppearance appearance, int packedLight,
+            BlockbenchGeometryContext context, BlockbenchRenderBatch batch) {
+        List<? extends BlockbenchPrimitive> primitives = BlockbenchGeometry.bakeNode(model, pose, node, context);
+        int light = appearance.packedLight(node, packedLight);
         for (BlockbenchPrimitive quad : primitives) {
             BlockbenchTexture texture =
                     appearance.texture(node, model.textures().get(quad.textureIndex()));
-            textures.bind(texture);
-            TextureSamplingState.apply();
-            int oldLight = tessellator.brightness;
-            boolean hadLight = tessellator.hasBrightness;
-            boolean lighting = GL11.glIsEnabled(GL11.GL_LIGHTING);
-            if (!quad.shade()) GL11.glDisable(GL11.GL_LIGHTING);
-            tessellator.startDrawing(
-                    quad.vertices().size() == 3 ? GL11.GL_TRIANGLES : GL11.GL_QUADS);
-            int faceColor = quad.tintIndex() < 0 ? 0xFFFFFF : tint.applyAsInt(quad.tintIndex());
-            tessellator.setColorRGBA(
-                    (faceColor >> 16 & 255) * (color >> 16 & 255) / 255,
-                    (faceColor >> 8 & 255) * (color >> 8 & 255) / 255,
-                    (faceColor & 255) * (color & 255) / 255,
-                    color >>> 24);
-            int emission = quad.lightEmission() << 4;
-            int light = appearance.packedLight(node, packedLight);
-            tessellator.setBrightness(
-                    Math.max(light & 65535, emission)
-                            | (Math.max(light >>> 16 & 65535, emission) << 16));
-            for (int i = 0; i < quad.vertices().size(); i++) {
-                BlockbenchVector normal = quad.normals().get(i);
-                tessellator.setNormal((float) normal.x(), (float) normal.y(), (float) normal.z());
-                BlockbenchVector p = quad.vertices().get(i),
-                        uv = textures.mapUv(texture, quad.uv().get(i));
-                tessellator.addVertexWithUV(p.x(), p.y(), p.z(), uv.x(), uv.y());
-            }
-            try {
-                tessellator.draw();
-            } finally {
-                tessellator.brightness = oldLight;
-                tessellator.hasBrightness = hadLight;
-                if (lighting) GL11.glEnable(GL11.GL_LIGHTING);
-            }
+            batch.append(quad, texture, light);
         }
     }
 

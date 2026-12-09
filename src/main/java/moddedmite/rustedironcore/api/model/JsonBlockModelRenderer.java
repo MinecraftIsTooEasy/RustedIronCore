@@ -22,12 +22,14 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL14;
 
+import java.util.List;
 import java.util.Locale;
 
 public final class JsonBlockModelRenderer {
 
     private static final int BLOCK_TEXTURE_MAP = 0;
     private static final int ITEM_TEXTURE_MAP = 1;
+    private static final int AUTO_TEXTURE_MAP = -1;
     private static final int MODEL_UV_SIZE = 16;
     private static final double EPSILON = 1.0E-5D;
 
@@ -80,11 +82,8 @@ public final class JsonBlockModelRenderer {
         Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.locationBlocksTexture);
         beginModelRenderState(model, block.getRenderBlockPass() == 1 ? JsonModelRenderType.TRANSLUCENT : JsonModelRenderType.CUTOUT);
         try {
-            for (JsonModelElement element : model.getElements()) {
-                renderElement(tessellator, model, variant, null, block, null, element,
-                        0.0F, 0.0F, 0.0F, stack.getItemSubtype(), null,
-                        brightness, brightness, brightness, BLOCK_TEXTURE_MAP, true, false, stack);
-            }
+            drawItemElements(model, model.getElements(), variant, block, stack.getItemSubtype(),
+                    stack, brightness, BLOCK_TEXTURE_MAP);
             renderGlint(stack, () -> renderBlockAsItemGeometry(model, variant, block, stack, brightness));
         } finally {
             endModelRenderState();
@@ -183,7 +182,8 @@ public final class JsonBlockModelRenderer {
             if (model.isGeneratedItem()) renderGeneratedItemLayers(model, stack, fallbackIcon, 0.0625F);
             else {
                 GL11.glTranslatef(-0.5F, -0.5F, -0.5F);
-                for (JsonModelElement element : model.getElements()) renderItemElementGeometry(model, element, stack);
+                drawItemElements(model, model.getElements(), JsonBlockState.EMPTY_VARIANT,
+                        null, stack.getItemSubtype(), stack, 1, AUTO_TEXTURE_MAP);
             }
         } finally {
             GL11.glPopMatrix();
@@ -355,16 +355,30 @@ public final class JsonBlockModelRenderer {
             throw new IllegalStateException("Item element rendering requires an idle Tessellator");
         beginModelRenderState(model);
         try {
-            for (JsonModelDirection direction : JsonModelDirection.values()) {
-                JsonModelFace face = element.getFace(direction);
-                if (face == null) continue;
-                int textureType = getAtlasTextureType(model.resolveTexture(face.getTexture()), ITEM_TEXTURE_MAP);
-                bindTextureAtlas(textureType);
-                emitFace(tessellator, model, JsonBlockState.EMPTY_VARIANT, null, null, null, element,
-                        direction, 0, 0, 0, metadata, null, 1, 1, 1, textureType, true, false, stack);
-            }
+            drawItemElements(model, List.of(element), JsonBlockState.EMPTY_VARIANT,
+                    null, metadata, stack, 1, AUTO_TEXTURE_MAP);
         } finally {
             endModelRenderState();
+        }
+    }
+
+    private static void drawItemElements(
+            JsonBlockModel model, List<JsonModelElement> elements, JsonBlockState.Variant variant,
+            Block block, int metadata, ItemStack stack, float brightness, int fixedAtlas) {
+        Tessellator tessellator = Tessellator.instance;
+        try (JsonItemRenderBatch batch = new JsonItemRenderBatch(tessellator)) {
+            for (JsonModelElement element : elements) {
+                for (JsonModelDirection direction : JsonModelDirection.values()) {
+                    JsonModelFace face = element.getFace(direction);
+                    if (face == null || isDegenerateFace(element, direction)) continue;
+                    int textureType = fixedAtlas >= 0 ? fixedAtlas
+                            : getAtlasTextureType(model.resolveTexture(face.getTexture()), ITEM_TEXTURE_MAP);
+                    batch.select(textureType, element.getLightEmission() > 0);
+                    emitFace(tessellator, model, variant, null, block, null, element,
+                            direction, 0, 0, 0, metadata, null, brightness, brightness, brightness,
+                            textureType, false, false, stack);
+                }
+            }
         }
     }
 
@@ -438,27 +452,28 @@ public final class JsonBlockModelRenderer {
             return;
         }
 
-        float[] uv = face.getUv(element.getFromX(), element.getFromY(), element.getFromZ(), element.getToX(), element.getToY(), element.getToZ(), direction, model.getTextureWidth(), model.getTextureHeight());
-        int faceRotation = face.getRotation();
-        if (variant.isUvLock()) {
-            UvLockResult uvLockResult = recomputeUvLock(uv, faceRotation, direction, variant);
-            uv = uvLockResult.uv();
-            faceRotation = uvLockResult.rotation();
-        }
-        double[][] vertices = createFaceVertices(element, direction);
-        double[][] textureUv = createTextureUv(icon, uv, faceRotation, direction, model.getTextureWidth(), model.getTextureHeight());
+        JsonBakedQuad baked = element.bakedFace(
+                new JsonQuadKey(direction, variant.getX(), variant.getY(), variant.isUvLock(),
+                        model.getTextureWidth(), model.getTextureHeight()),
+                () -> bakeFace(model, element, face, direction, variant));
+        double[][] textureUv = baked.textureUv(icon);
 
         boolean startedDrawing = manageDrawing && !tessellator.isDrawing;
         if (startedDrawing) {
             tessellator.startDrawingQuads();
         }
 
-        double[][] transformedVertices = new double[4][3];
-        for (int i = 0; i < 4; i++) {
-            transformedVertices[i] = transformVertex(vertices[i], element.getRotation(), variant, offsetX, offsetY, offsetZ);
+        double[][] transformedVertices = baked.vertices;
+        if (offsetX != 0 || offsetY != 0 || offsetZ != 0) {
+            transformedVertices = new double[4][3];
+            for (int i = 0; i < 4; i++) {
+                transformedVertices[i][0] = baked.vertices[i][0] + offsetX;
+                transformedVertices[i][1] = baked.vertices[i][1] + offsetY;
+                transformedVertices[i][2] = baked.vertices[i][2] + offsetZ;
+            }
         }
 
-        JsonModelDirection facing = calculateFacing(transformedVertices, direction);
+        JsonModelDirection facing = baked.facing;
         int previousBrightness = tessellator.brightness;
         boolean previousHasBrightness = tessellator.hasBrightness;
         AmbientOcclusionFace ambientFace = lightSampler != null && model.hasAmbientOcclusion()
@@ -483,7 +498,7 @@ public final class JsonBlockModelRenderer {
         } else {
             red = green = blue = 1.0F;
         }
-        double[] normal = calculateNormal(transformedVertices);
+        double[] normal = baked.normal;
         if (normal == null) {
             setNormal(tessellator, facing);
         } else {
@@ -508,6 +523,26 @@ public final class JsonBlockModelRenderer {
                 tessellator.hasBrightness = previousHasBrightness;
             }
         }
+    }
+
+    private static JsonBakedQuad bakeFace(
+            JsonBlockModel model, JsonModelElement element, JsonModelFace face,
+            JsonModelDirection direction, JsonBlockState.Variant variant) {
+        // Minecraft 1.21.1 BlockModel.bake -> FaceBakery.bakeQuad runs before ItemRenderer consumes quads.
+        float[] uv = face.getUv(element.getFromX(), element.getFromY(), element.getFromZ(),
+                element.getToX(), element.getToY(), element.getToZ(), direction,
+                model.getTextureWidth(), model.getTextureHeight());
+        int faceRotation = face.getRotation();
+        if (variant.isUvLock()) {
+            UvLockResult locked = recomputeUvLock(uv, faceRotation, direction, variant);
+            uv = locked.uv();
+            faceRotation = locked.rotation();
+        }
+        double[][] vertices = createFaceVertices(element, direction);
+        for (int i = 0; i < 4; i++)
+            vertices[i] = transformVertex(vertices[i], element.getRotation(), variant, 0, 0, 0);
+        return new JsonBakedQuad(vertices, calculateNormal(vertices), calculateFacing(vertices, direction),
+                uv, faceRotation);
     }
 
     private static boolean isDegenerateFace(JsonModelElement element, JsonModelDirection direction) {
@@ -579,7 +614,7 @@ public final class JsonBlockModelRenderer {
         return defaultTextureType;
     }
 
-    private static void bindTextureAtlas(int textureType) {
+    static void bindTextureAtlas(int textureType) {
         ResourceLocation atlasLocation = textureType == ITEM_TEXTURE_MAP
                 ? TextureMap.locationItemsTexture
                 : TextureMap.locationBlocksTexture;
@@ -826,7 +861,7 @@ public final class JsonBlockModelRenderer {
     private record UvLockResult(float[] uv, int rotation) {
     }
 
-    private static double[][] createTextureUv(Icon icon, float[] uv, int rotation, JsonModelDirection direction, int textureWidth, int textureHeight) {
+    static double[][] createTextureUv(Icon icon, float[] uv, int rotation) {
         double minU = interpolateU(icon, uv[0], MODEL_UV_SIZE);
         double minV = interpolateV(icon, uv[1], MODEL_UV_SIZE);
         double maxU = interpolateU(icon, uv[2], MODEL_UV_SIZE);

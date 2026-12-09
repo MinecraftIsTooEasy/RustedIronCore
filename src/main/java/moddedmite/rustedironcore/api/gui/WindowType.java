@@ -3,8 +3,8 @@ package moddedmite.rustedironcore.api.gui;
 import net.minecraft.ResourceLocation;
 
 /**
- * A fixed Packet100OpenWindow type, registered through {@link WindowTypes} on both sides.
- * Its network number identifies a screen kind, not an individual container session.
+ * A named screen type registered through {@link WindowTypes} on both sides.
+ * New registrations use names on the wire; explicit numeric IDs support legacy native packets.
  */
 public final class WindowType {
 
@@ -23,12 +23,23 @@ public final class WindowType {
         return this.id;
     }
 
-    /** Returns the fixed unsigned-byte inventory type, in the custom range 14-255. */
+    /** Whether this registration explicitly claims a legacy Packet100OpenWindow type number. */
+    public boolean hasFixedNetworkId() {
+        return this.networkId >= 0;
+    }
+
+    /**
+     * Returns the legacy unsigned-byte inventory type, in the custom range 14-255.
+     *
+     * @throws IllegalStateException if this type uses name-based opening without a numeric type ID
+     */
     public int networkId() {
+        if (!hasFixedNetworkId())
+            throw new IllegalStateException("Named window type has no numeric network ID: " + this.id);
         return this.networkId;
     }
 
-    /** Whether opening packets for this type append the native x/y/z coordinate payload. */
+    /** Whether opening data for this type includes x/y/z block coordinates. */
     public boolean hasCoordinates() {
         return this.hasCoordinates;
     }

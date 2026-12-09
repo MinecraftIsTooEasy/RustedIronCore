@@ -11,6 +11,7 @@ public final class BlockbenchNode {
     private final BlockbenchVector origin, rotation;
     private final boolean visible;
     private final JsonObject data;
+    private final BlockbenchTransform restTransform;
 
     BlockbenchNode(String id, String parent, String type, JsonObject data) {
         this.id = id;
@@ -33,6 +34,9 @@ public final class BlockbenchNode {
         this.visible =
                 (!data.has("visibility") || data.get("visibility").getAsBoolean())
                         && (!data.has("export") || data.get("export").getAsBoolean());
+        this.restTransform = new BlockbenchTransform(
+                BlockbenchVector.ZERO, BlockbenchQuaternion.fromEuler(this.rotation),
+                calculateRestScale(), false);
     }
 
     public String id() {
@@ -76,6 +80,14 @@ public final class BlockbenchNode {
     }
 
     BlockbenchVector restScale() {
+        return this.restTransform.scale();
+    }
+
+    BlockbenchTransform restTransform() {
+        return this.restTransform;
+    }
+
+    private BlockbenchVector calculateRestScale() {
         if (type.equals("texture_mesh") || type.equals("generated_item_mesh"))
             return BlockbenchVector.ONE;
         if (!type.equals("cube"))

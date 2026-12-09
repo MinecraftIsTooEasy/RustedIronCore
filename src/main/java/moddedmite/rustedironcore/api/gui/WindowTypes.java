@@ -1,5 +1,6 @@
 package moddedmite.rustedironcore.api.gui;
 
+import moddedmite.rustedironcore.internal.network.packets.S2COpenWindow;
 import moddedmite.rustedironcore.network.Network;
 
 import net.minecraft.Container;
@@ -15,8 +16,8 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Fixed window types. Register during common mod initialization, before packets are exchanged.
- * Both sides must use the same names, numbers and coordinate layouts; no remapping is negotiated.
+ * Named window types. Register during common mod initialization, before packets are exchanged.
+ * Name-based opening does not consume native type numbers or depend on registration order.
  * Open containers on the logical server thread after checking the player's permission to use them.
  */
 public final class WindowTypes {
@@ -25,7 +26,36 @@ public final class WindowTypes {
     private static final Map<Integer, WindowType> BY_NUMBER = new HashMap<>();
 
     /**
-     * Registers a window without a coordinate payload.
+     * Registers a named window without coordinates. No numeric type ID is allocated or transmitted.
+     *
+     * @param id namespace-qualified registration name, identical on both sides
+     * @return the registration used for server opening and client screen registration
+     * @throws IllegalArgumentException if this name is already registered
+     */
+    public static WindowType register(ResourceLocation id) {
+        return register(id, false);
+    }
+
+    /**
+     * Registers a window opened through RIC's own packet channel by its full name.
+     * Native and legacy mods' hardcoded Packet100OpenWindow numbers do not affect this path.
+     *
+     * @param id namespace-qualified registration name, identical on both sides
+     * @param hasCoordinates whether opening data includes block coordinates; must match on both sides
+     * @return the registration; register its screen separately on the client
+     * @throws IllegalArgumentException if this name is already registered
+     */
+    public static synchronized WindowType register(ResourceLocation id, boolean hasCoordinates) {
+        Objects.requireNonNull(id, "Window type name");
+        if (BY_NAME.containsKey(id))
+            throw new IllegalArgumentException("Window type already registered: " + id);
+        WindowType type = new WindowType(id, -1, hasCoordinates);
+        BY_NAME.put(id, type);
+        return type;
+    }
+
+    /**
+     * Registers a legacy fixed numeric window without coordinates. Prefer {@link #register(ResourceLocation)}.
      *
      * @return the shared registration used for opening and client screen registration
      * @throws IllegalArgumentException if the name/number is occupied or the number is outside 14-255
@@ -35,7 +65,8 @@ public final class WindowTypes {
     }
 
     /**
-     * Claims a byte-sized type. Vanilla owns 0-13; legacy mods may also reserve fixed numbers.
+     * Claims a legacy byte-sized type. Prefer {@link #register(ResourceLocation, boolean)} for new windows.
+     * Vanilla owns 0-13; legacy mods may also reserve fixed numbers.
      * Coordinate-bearing types append x/y/z using the native packet layout.
      * Duplicate claims fail instead of opening another mod's screen.
      *
@@ -68,7 +99,7 @@ public final class WindowTypes {
         return BY_NAME.get(id);
     }
 
-    /** Returns a custom registration by network number, or null for unregistered/vanilla types. */
+    /** Returns an explicitly numeric registration, or null for named-only/unregistered/vanilla types. */
     @Nullable
     public static WindowType get(int networkId) {
         return BY_NUMBER.get(networkId);
@@ -88,7 +119,7 @@ public final class WindowTypes {
         requireRegistered(type);
         if (type.hasCoordinates())
             throw new IllegalArgumentException("Window type requires coordinates: " + type.id());
-        open(player, container, packet(type, container, title, useProvidedTitle));
+        open(player, type, container, packet(type, container, title, useProvidedTitle));
     }
 
     /**
@@ -105,14 +136,14 @@ public final class WindowTypes {
         requireRegistered(type);
         if (!type.hasCoordinates())
             throw new IllegalArgumentException("Window type has no coordinate payload: " + type.id());
-        open(player, container, packet(type, container, title, useProvidedTitle).setCoords(x, y, z));
+        open(player, type, container, packet(type, container, title, useProvidedTitle).setCoords(x, y, z));
     }
 
     /** Also used by client registration to reject foreign/unregistered type instances. */
     @ApiStatus.Internal
     public static void requireRegistered(WindowType type) {
         Objects.requireNonNull(type, "Window type");
-        if (BY_NUMBER.get(type.networkId()) != type)
+        if (BY_NAME.get(type.id()) != type)
             throw new IllegalArgumentException("Unregistered window type: " + type.id());
     }
 
@@ -124,16 +155,22 @@ public final class WindowTypes {
         if (container.inventorySlots.size() > 255)
             throw new IllegalArgumentException("Window slot count exceeds the native byte limit");
         return new Packet100OpenWindow(
-                0, type.networkId(), title, container.inventorySlots.size(), useProvidedTitle);
+                0, type.hasFixedNetworkId() ? type.networkId() : -1,
+                title, container.inventorySlots.size(), useProvidedTitle);
     }
 
-    private static void open(ServerPlayer player, Container container, Packet100OpenWindow packet) {
+    private static void open(
+            ServerPlayer player, WindowType type, Container container, Packet100OpenWindow packet) {
         if (container == player.inventoryContainer || container == player.openContainer)
             throw new IllegalArgumentException("Opening a window requires a new container");
         if (player.openContainer != player.inventoryContainer) player.closeScreen();
         int windowId = Network.nextWindowId(player);
         packet.windowId = windowId;
-        player.playerNetServerHandler.sendPacketToPlayer(packet);
+        if (type.hasFixedNetworkId()) {
+            player.playerNetServerHandler.sendPacketToPlayer(packet);
+        } else {
+            Network.sendToClient(player, new S2COpenWindow(type.id(), type.hasCoordinates(), packet));
+        }
         player.openContainer = container;
         container.windowId = windowId;
         container.addCraftingToCrafters(player);

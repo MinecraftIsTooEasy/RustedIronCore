@@ -237,11 +237,7 @@ public final class BlockbenchAnimation {
                 time,
                 evaluator,
                 1,
-                new BlockbenchTransform(
-                        BlockbenchVector.ZERO,
-                        BlockbenchQuaternion.fromEuler(node.rotation()),
-                        node.restScale(),
-                        false),
+                node.restTransform(),
                 BlockbenchQuaternion.IDENTITY);
     }
 

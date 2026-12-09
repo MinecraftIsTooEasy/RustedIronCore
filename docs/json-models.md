@@ -38,8 +38,20 @@ registry.registerItemModel(deviceItem, "example:item/device");
 
 ## 自定义宿主
 
+标准 JSON 物品在背包、手持和掉落物路径中按原面顺序合并连续的同图集绘制。方块/物品图集切换，以及普通与自发光元素之间会结束当前批次；不会为减少调用而重排透明面。地形仍由区块编译及其渲染批次负责。
+
+元素面按模型状态缓存烘焙后的顶点、法线和 UV 锁定结果，绘制时只读取缓存并应用当前颜色、亮度及世界位置。缓存随元素定义释放；贴图对象或图集 UV 位置变化时更新对应 UV，资源重载不会继续使用旧图集坐标。
+
 资源声明 `parent: builtin/entity` 且没有方块元素时，使用 `registerBuiltInRenderer` 接入自定义绘制。回调已应用场景定位和 JSON `display`，不要再次套用旧手持缩放或现代 `display`。
 
 只有绕过 RIC 正常物品路径的自定义宿主，才按 `JsonHeldItemTransforms` 的契约转换旧手持矩阵。`JsonModelTransforms.apply/applyInverse` 操作解析后的模型变换，调用方负责矩阵 push/pop；零缩放的变换不能求逆。
 
 缓存由资源重载更新，宿主不要长期保留重载前的模型/纹理对象。新增客户端回调应限制在本模组注册的内容，未绑定的原生及其他模组模型继续沿用其现有渲染路径。
+
+## 实现依据
+
+标准模型以 Mojang 官方 Minecraft 1.21.1 客户端及其官方映射为依据：`BlockModel.bake` / `FaceBakery.bakeQuad` 生成 `BakedQuad`，`ItemRenderer.renderModelLists` / `renderQuadList` 消费已烘焙数据，`MultiBufferSource.BufferSource` 按渲染类型复用缓冲并在批次边界提交。
+
+RIC 对应保留“烘焙与绘制分离”和连续材质批次，底层适配为 MITE 的 `Tessellator`、双图集与原生光照数据；它不是把 1.21.1 的 OpenGL 后端直接搬到 1.6.4，也不以每帧重新解析 JSON 或逐面提交作为替代。
+
+可复核的官方输入：[1.21.1 版本清单](https://piston-meta.mojang.com/v1/packages/4ff15ed09cdf54e6fc68fed9f24ac0b6a5cad437/1.21.1.json)、[客户端映射](https://piston-data.mojang.com/v1/objects/2244b6f072256667bcd9a73df124d6c58de77992/client.txt)。核对使用的客户端 SHA-1 为 `30c73b1c5da787909b2f73340419fdf13b9def88`，映射 SHA-1 为 `2244b6f072256667bcd9a73df124d6c58de77992`。

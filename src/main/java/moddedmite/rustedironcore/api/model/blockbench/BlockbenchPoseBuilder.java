@@ -1,6 +1,5 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -10,30 +9,16 @@ final class BlockbenchPoseBuilder {
     final BlockbenchModel model;
     private final Map<String, BlockbenchTransform> transforms = new HashMap<>();
     private final Map<String, BlockbenchMatrix> matrices = new HashMap<>();
-    private final List<BlockbenchNode> hierarchy = new ArrayList<>();
 
     BlockbenchPoseBuilder(BlockbenchModel model) {
         this.model = model;
         for (BlockbenchNode node : model.nodes().values()) {
-            transforms.put(
-                    node.id(),
-                    new BlockbenchTransform(
-                            BlockbenchVector.ZERO,
-                            BlockbenchQuaternion.fromEuler(node.rotation()),
-                            node.restScale(),
-                            false));
-            addHierarchy(node);
+            transforms.put(node.id(), node.restTransform());
         }
     }
 
-    private void addHierarchy(BlockbenchNode node) {
-        if (hierarchy.contains(node)) return;
-        if (node.parent() != null) addHierarchy(model.nodes().get(node.parent()));
-        hierarchy.add(node);
-    }
-
     List<BlockbenchNode> hierarchy() {
-        return hierarchy;
+        return this.model.hierarchy();
     }
 
     BlockbenchTransform transform(String id) {
@@ -41,8 +26,14 @@ final class BlockbenchPoseBuilder {
     }
 
     void set(String id, BlockbenchTransform transform) {
+        if (transform.equals(this.transforms.get(id))) return;
         transforms.put(id, transform);
-        matrices.clear();
+        invalidate(id);
+    }
+
+    private void invalidate(String id) {
+        if (this.matrices.remove(id) == null) return;
+        for (String child : this.model.children(id)) invalidate(child);
     }
 
     void setRotation(BlockbenchNode node, BlockbenchQuaternion rotation) {
@@ -92,7 +83,7 @@ final class BlockbenchPoseBuilder {
 
     BlockbenchPose build() {
         Map<String, Boolean> visible = new HashMap<>();
-        for (BlockbenchNode node : hierarchy) {
+        for (BlockbenchNode node : hierarchy()) {
             matrix(node.id());
             visible.put(
                     node.id(),
