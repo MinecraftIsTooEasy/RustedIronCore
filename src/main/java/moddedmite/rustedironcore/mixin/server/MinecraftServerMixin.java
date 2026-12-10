@@ -4,6 +4,7 @@ import moddedmite.rustedironcore.api.event.Handlers;
 import moddedmite.rustedironcore.api.event.events.PlayerLoggedInEvent;
 import moddedmite.rustedironcore.api.event.events.PlayerLoggedOutEvent;
 import moddedmite.rustedironcore.api.player.PlayerAPI;
+import moddedmite.rustedironcore.internal.multiblock.MultiblockTrackerImpl;
 import net.minecraft.EntityPlayer;
 import net.minecraft.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
@@ -30,6 +31,12 @@ public abstract class MinecraftServerMixin {
 
     @Inject(method = "tick", at = @At("RETURN"))
     private void onTick(CallbackInfo ci) {
+        MultiblockTrackerImpl.onServerTick();
         Handlers.Tick.onServerTick(MinecraftServer.getServer());
+    }
+
+    @Inject(method = "stopServer", at = @At("RETURN"))
+    private void ric$onStopServer(CallbackInfo ci) {
+        MultiblockTrackerImpl.clearAll();
     }
 }

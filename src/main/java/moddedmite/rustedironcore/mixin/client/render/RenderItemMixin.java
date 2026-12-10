@@ -1,5 +1,8 @@
 package moddedmite.rustedironcore.mixin.client.render;
 
+import moddedmite.rustedironcore.api.energy.RustedEnergy;
+import moddedmite.rustedironcore.api.energy.RustedEnergyItem;
+import moddedmite.rustedironcore.api.energy.RustedEnergyStorage;
 import moddedmite.rustedironcore.api.model.JsonModelDisplayContext;
 import moddedmite.rustedironcore.api.model.JsonBlockModelManager;
 import moddedmite.rustedironcore.api.model.JsonItemEntityRenderer;
@@ -8,6 +11,7 @@ import net.minecraft.EntityItem;
 import net.minecraft.FontRenderer;
 import net.minecraft.ItemStack;
 import net.minecraft.RenderItem;
+import net.minecraft.Tessellator;
 import net.minecraft.TextureManager;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
@@ -26,6 +30,10 @@ public abstract class RenderItemMixin {
 
     @Unique
     private boolean ric$jsonGuiRendered;
+
+    @Shadow
+    private void renderQuad(Tessellator par1Tessellator, int par2, int par3, int par4, int par5, int par6) {
+    }
 
     @Inject(method = "renderItemIntoGUI", at = @At("HEAD"), cancellable = true)
     private void renderJsonItemIntoGui(FontRenderer par1FontRenderer, TextureManager par2TextureManager, ItemStack par3ItemStack, int par4, int par5, CallbackInfo ci) {
@@ -84,5 +92,51 @@ public abstract class RenderItemMixin {
         if (rendered) {
             ci.cancel();
         }
+    }
+
+    @Inject(method = "renderItemOverlayIntoGUI(Lnet/minecraft/FontRenderer;Lnet/minecraft/TextureManager;Lnet/minecraft/ItemStack;IILjava/lang/String;)V", at = @At("TAIL"))
+    private void renderRustedEnergyBar(FontRenderer fontRenderer, TextureManager textureManager, ItemStack stack, int x, int y, String countOverride, CallbackInfo ci) {
+        if (stack == null) {
+            return;
+        }
+        RustedEnergyStorage storage = RustedEnergy.find(stack);
+        if (storage == null) {
+            return;
+        }
+        int max = storage.getMaxEnergyStored();
+        if (max <= 0) {
+            return;
+        }
+
+        int barColor = RustedEnergy.DEFAULT_BAR_COLOR;
+        int bgColor = RustedEnergy.DEFAULT_BAR_BACKGROUND_COLOR;
+        if (stack.getItem() instanceof RustedEnergyItem energyItem) {
+            if (!energyItem.showEnergyBar(stack)) {
+                return;
+            }
+            barColor = energyItem.getEnergyBarColor(stack);
+            bgColor = energyItem.getEnergyBarBackgroundColor(stack);
+        }
+
+        int stored = Math.max(0, Math.min(storage.getEnergyStored(), max));
+        int width = Math.max(0, Math.min(13, (int) Math.round(13.0D * stored / (double) max)));
+        if (stored > 0 && width == 0) {
+            width = 1;
+        }
+        int barY = y + (stack.isItemDamaged() ? 11 : 13);
+
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        Tessellator tessellator = Tessellator.instance;
+        this.renderQuad(tessellator, x + 2, barY, 13, 2, 0x000000);
+        this.renderQuad(tessellator, x + 2, barY, 12, 1, bgColor & 0xFFFFFF);
+        if (width > 0) {
+            this.renderQuad(tessellator, x + 2, barY, width, 1, barColor & 0xFFFFFF);
+        }
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glEnable(GL11.GL_LIGHTING);
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
 }
