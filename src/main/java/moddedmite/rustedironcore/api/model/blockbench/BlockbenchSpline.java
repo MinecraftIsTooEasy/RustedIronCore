@@ -1,5 +1,7 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
@@ -57,12 +59,12 @@ public final class BlockbenchSpline {
                             && data.getAsJsonObject("render_options")
                             .get("shade_smooth")
                             .getAsBoolean();
-        List<BlockbenchVector> vertices = new ArrayList<>(),
+        List<Vector3> vertices = new ArrayList<>(),
                 normals = new ArrayList<>(),
                 uvs = new ArrayList<>();
         for (int ring = 0; ring < path.points.size(); ring++) {
             Point point = path.points.get(ring);
-            BlockbenchVector binormal = point.tangent.cross(point.normal).normalize();
+            Vector3 binormal = point.tangent.cross(point.normal).normalize();
             for (int edge = 0; edge <= radial; edge++) {
                 double angle = (double) edge / radial * Math.PI * 2,
                         cos = -Math.cos(angle),
@@ -79,7 +81,7 @@ public final class BlockbenchSpline {
                             default -> (double) (ring % (tubular + 1)) / tubular;
                         };
                 // THREE texture V starts at the bottom; RIC image V starts at the top.
-                uvs.add(new BlockbenchVector(u, 1 - (double) edge / radial, 0));
+                uvs.add(new Vector3(u, 1 - (double) edge / radial, 0));
             }
         }
         List<BlockbenchTriangle> result = new ArrayList<>();
@@ -90,13 +92,13 @@ public final class BlockbenchSpline {
                         b = (radial + 1) * ring + edge - 1,
                         c = b + 1,
                         d = a + 1;
-                BlockbenchVector flat =
+                Vector3 flat =
                         vertices.get(b)
                                 .subtract(vertices.get(a))
                                 .cross(vertices.get(c).subtract(vertices.get(a)))
                                 .normalize();
                 for (int[] triangle : List.of(new int[]{a, b, c}, new int[]{a, c, d})) {
-                    List<BlockbenchVector> v = new ArrayList<>(),
+                    List<Vector3> v = new ArrayList<>(),
                             n = new ArrayList<>(),
                             uv = new ArrayList<>();
                     for (int index : triangle) {
@@ -120,7 +122,7 @@ public final class BlockbenchSpline {
      * Actual sampled path, also exposed for path-only spline consumers; editor guides are not
      * geometry.
      */
-    public static List<BlockbenchVector> samplePath(BlockbenchNode node) {
+    public static List<Vector3> samplePath(BlockbenchNode node) {
         return path(node.source(), number(node.source(), "tubular_resolution", 12), false)
                 .points
                 .stream()
@@ -129,14 +131,14 @@ public final class BlockbenchSpline {
     }
 
     private static Path path(JsonObject data, int segments, boolean keepDoubles) {
-        Map<String, BlockbenchVector> vertices = new LinkedHashMap<>();
+        Map<String, Vector3> vertices = new LinkedHashMap<>();
         if (!data.has("vertices") || !data.has("handles") || !data.has("curves"))
             return new Path(List.of(), List.of(), 0);
         for (var entry : data.getAsJsonObject("vertices").entrySet()) {
             var v = entry.getValue().getAsJsonArray();
             vertices.put(
                     entry.getKey(),
-                    new BlockbenchVector(
+                    new Vector3(
                             v.get(0).getAsDouble(),
                             v.get(1).getAsDouble(),
                             v.get(2).getAsDouble()));
@@ -155,7 +157,7 @@ public final class BlockbenchSpline {
         }
         List<Point> points = new ArrayList<>();
         String previousCurve = null;
-        BlockbenchVector previousTangent = null, previousNormal = null;
+        Vector3 previousTangent = null, previousNormal = null;
         Handle previousEnd = null;
         boolean connect = true;
         for (var entry : data.getAsJsonObject("curves").entrySet()) {
@@ -163,7 +165,7 @@ public final class BlockbenchSpline {
             Handle start = handle(c, "start_handle", "start", handles),
                     end = handle(c, "end_handle", "end", handles);
             if (previousEnd != null) connect = previousEnd.joint.equals(start.joint);
-            BlockbenchVector
+            Vector3
                     p0 = vertex(vertices, BlockbenchModelLoader.string(c, "start", start.joint)),
                     p1 =
                             vertex(
@@ -178,7 +180,7 @@ public final class BlockbenchSpline {
                 double t = (double) step / segments,
                         tilt = start.tilt + (end.tilt - start.tilt) * t,
                         size = start.size + (end.size - start.size) * t;
-                BlockbenchVector tangent = tangent(t, p0, p1, p2, p3),
+                Vector3 tangent = tangent(t, p0, p1, p2, p3),
                         normal = normal(tangent, previousNormal);
                 if (previousCurve != null && !previousCurve.equals(entry.getKey()) && connect) {
                     tangent = tangent.add(previousTangent).multiply(0.5).normalize();
@@ -216,9 +218,9 @@ public final class BlockbenchSpline {
                 && connect) {
             Handle first = handles.values().iterator().next(),
                     last = new ArrayList<>(handles.values()).get(handles.size() - 1);
-            BlockbenchVector firstNormal = points.get(0).normal,
+            Vector3 firstNormal = points.get(0).normal,
                     lastNormal = points.get(points.size() - 1).normal;
-            BlockbenchVector p0 = vertex(vertices, last.joint),
+            Vector3 p0 = vertex(vertices, last.joint),
                     p1 = vertex(vertices, last.control2),
                     p2 = vertex(vertices, first.control1),
                     p3 = vertex(vertices, first.joint);
@@ -226,9 +228,9 @@ public final class BlockbenchSpline {
                 double t = (double) step / segments,
                         tilt = last.tilt + (first.tilt - last.tilt) * t,
                         size = last.size + (first.size - last.size) * t;
-                BlockbenchVector tangent = tangent(t, p0, p1, p2, p3),
+                Vector3 tangent = tangent(t, p0, p1, p2, p3),
                         normal = normal(tangent, lastNormal.lerp(firstNormal, t).normalize());
-                BlockbenchVector position = cubic(t, p0, p1, p2, p3);
+                Vector3 position = cubic(t, p0, p1, p2, p3);
                 if (step == 0) {
                     tangent = tangent.add(previousTangent).multiply(0.5).normalize();
                     normal = normal.add(previousNormal).multiply(0.5).normalize();
@@ -283,32 +285,32 @@ public final class BlockbenchSpline {
                 .orElseThrow(() -> new IllegalArgumentException("Missing spline handle: " + key));
     }
 
-    private static BlockbenchVector vertex(Map<String, BlockbenchVector> vertices, String key) {
-        BlockbenchVector result = vertices.get(key);
+    private static Vector3 vertex(Map<String, Vector3> vertices, String key) {
+        Vector3 result = vertices.get(key);
         if (result == null) throw new IllegalArgumentException("Missing spline vertex: " + key);
         return result;
     }
 
-    private static BlockbenchVector normal(BlockbenchVector tangent, BlockbenchVector up) {
+    private static Vector3 normal(Vector3 tangent, Vector3 up) {
         if (up == null)
-            up = tangent.y() == 1 ? new BlockbenchVector(1, 0, 0) : new BlockbenchVector(0, 1, 0);
+            up = tangent.y() == 1 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0);
         return tangent.cross(up).normalize().cross(tangent).normalize();
     }
 
-    private static BlockbenchVector rotate(
-            BlockbenchVector v, BlockbenchVector axis, double degrees) {
+    private static Vector3 rotate(
+            Vector3 v, Vector3 axis, double degrees) {
         double angle = Math.toRadians(degrees), sin = Math.sin(angle), cos = Math.cos(angle);
         return v.multiply(cos)
                 .add(axis.cross(v).multiply(sin))
                 .add(axis.multiply(axis.dot(v) * (1 - cos)));
     }
 
-    private static BlockbenchVector cubic(
+    private static Vector3 cubic(
             double t,
-            BlockbenchVector a,
-            BlockbenchVector b,
-            BlockbenchVector c,
-            BlockbenchVector d) {
+            Vector3 a,
+            Vector3 b,
+            Vector3 c,
+            Vector3 d) {
         double u = 1 - t;
         return a.multiply(u * u * u)
                 .add(b.multiply(3 * t * u * u))
@@ -316,12 +318,12 @@ public final class BlockbenchSpline {
                 .add(d.multiply(t * t * t));
     }
 
-    private static BlockbenchVector tangent(
+    private static Vector3 tangent(
             double t,
-            BlockbenchVector a,
-            BlockbenchVector b,
-            BlockbenchVector c,
-            BlockbenchVector d) {
+            Vector3 a,
+            Vector3 b,
+            Vector3 c,
+            Vector3 d) {
         double u = 1 - t;
         return b.subtract(a)
                 .multiply(3 * u * u)
@@ -347,9 +349,9 @@ public final class BlockbenchSpline {
     }
 
     private record Point(
-            BlockbenchVector position,
-            BlockbenchVector tangent,
-            BlockbenchVector normal,
+            Vector3 position,
+            Vector3 tangent,
+            Vector3 normal,
             double size,
             boolean connect) {
     }

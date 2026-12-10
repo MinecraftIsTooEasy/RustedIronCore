@@ -1,5 +1,7 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
-public record ParticleSoundEvent(String sound, BlockbenchVector position) {
+import moddedmite.rustedironcore.api.math.Vector3;
+
+public record ParticleSoundEvent(String sound, Vector3 position) {
 
 }

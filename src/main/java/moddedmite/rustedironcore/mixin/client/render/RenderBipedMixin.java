@@ -3,6 +3,7 @@ package moddedmite.rustedironcore.mixin.client.render;
 import moddedmite.rustedironcore.api.model.JsonModelDisplayContext;
 import moddedmite.rustedironcore.api.event.Handlers;
 import moddedmite.rustedironcore.api.model.JsonModelRenderContext;
+import moddedmite.rustedironcore.internal.client.render.EquipmentModelPipeline;
 import net.minecraft.*;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
@@ -59,6 +60,7 @@ public abstract class RenderBipedMixin extends RenderLiving {
      */
     @Overwrite
     protected int func_130006_a(EntityLiving player, int index, float partialTicks) {
+        if (EquipmentModelPipeline.replacesArmor(player, this.mainModel, index)) return -1;
         Item item;
         ItemStack itemStack = player.func_130225_q(3 - index);
         if (itemStack != null && (item = itemStack.getItem()) instanceof ItemArmor) {

@@ -1,10 +1,21 @@
 package moddedmite.rustedironcore.api;
 
 import moddedmite.rustedironcore.api.event.handler.SpawnConditionHandler;
+import moddedmite.rustedironcore.api.potion.Potions;
 import moddedmite.rustedironcore.registry.RicRegistryImpl;
-import net.minecraft.*;
+import net.minecraft.Achievement;
+import net.minecraft.BiomeGenBase;
+import net.minecraft.Block;
+import net.minecraft.Entity;
+import net.minecraft.Item;
+import net.minecraft.Potion;
+import net.minecraft.ResourceLocation;
+import net.minecraft.TileEntity;
+
+import java.util.function.IntFunction;
 
 public interface RicRegistry {
+
     static RicRegistry getInstance() {
         return RicRegistryImpl.INSTANCE;
     }
@@ -26,7 +37,19 @@ public interface RicRegistry {
 
     void registerBiome(BiomeGenBase biome, ResourceLocation id);
 
+    /** Names an existing native potion; see {@link Potions#register(ResourceLocation, Potion)}. */
     void registerPotion(Potion potion, ResourceLocation id);
+
+    /** Allocates a custom ID and registers the factory result; see {@link Potions#register(ResourceLocation, IntFunction)}. */
+    default <T extends Potion> T registerPotion(ResourceLocation id, IntFunction<T> factory) {
+        return Potions.register(id, factory);
+    }
+
+    /** Registers with an explicit native ID; see {@link Potions#register(ResourceLocation, int, IntFunction)}. */
+    default <T extends Potion> T registerPotion(
+            ResourceLocation id, int numericId, IntFunction<T> factory) {
+        return Potions.register(id, numericId, factory);
+    }
 
     void registerSpawnCondition(Class<? extends Entity> clazz, SpawnConditionHandler.SpawnCondition condition);
 

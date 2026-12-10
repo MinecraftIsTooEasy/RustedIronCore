@@ -1,5 +1,6 @@
 package moddedmite.rustedironcore.network;
 
+import moddedmite.rustedironcore.api.gui.WindowTypes;
 import moddedmite.rustedironcore.api.util.FabricUtil;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -30,7 +31,10 @@ public class Network {
     }
 
     /**
-     * Advances the player's native container window ID and returns the new value.
+     * Advances the player's native container session ID (1-100) and returns the new value.
+     * This is distinct from the named screen type or a legacy Packet100OpenWindow.inventoryType.
+     * Use {@link WindowTypes} to send the opening packet
+     * and attach container synchronization.
      */
     @Environment(EnvType.SERVER)
     public static int nextWindowId(ServerPlayer player) {

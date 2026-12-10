@@ -1,5 +1,9 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.api.math.Matrix4;
+import moddedmite.rustedironcore.api.math.Quaternion;
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
@@ -25,20 +29,20 @@ public final class BlockbenchBillboard {
         BlockbenchTexture texture = model.textures().get(index);
         double width = component(data, "size", 0, 2), height = component(data, "size", 1, 2);
         double ox = component(data, "offset", 0, 0), oy = component(data, "offset", 1, 0);
-        BlockbenchVector position = pose.objectMatrix(node).transform(BlockbenchVector.ZERO);
+        Vector3 position = pose.objectMatrix(node).transform(Vector3.ZERO);
         String mode = BlockbenchModelLoader.string(data, "facing_mode", "lookat");
-        BlockbenchQuaternion orientation;
+        Quaternion orientation;
         if (mode.equals("rotate")) orientation = context.cameraRotation();
         else if (mode.equals("rotate_y")) {
             // THREE.Euler.setFromRotationMatrix(order=YXZ): retain yaw, clear pitch and roll.
-            BlockbenchQuaternion worldCamera =
+            Quaternion worldCamera =
                     context.worldRotation().multiply(context.cameraRotation());
             double[] m =
-                    BlockbenchMatrix.transform(
-                                    BlockbenchVector.ZERO,
-                                    BlockbenchVector.ZERO,
+                    Matrix4.transform(
+                                    Vector3.ZERO,
+                                    Vector3.ZERO,
                                     worldCamera,
-                                    BlockbenchVector.ONE)
+                                    Vector3.ONE)
                             .values();
             double yaw =
                     Math.abs(m[9]) < 0.9999999 ? Math.atan2(m[8], m[10]) : Math.atan2(-m[2], m[0]);
@@ -46,34 +50,34 @@ public final class BlockbenchBillboard {
                     context.worldRotation()
                             .inverse()
                             .multiply(
-                                    BlockbenchQuaternion.fromEuler(
-                                            new BlockbenchVector(0, Math.toDegrees(yaw), 0)));
+                                    Quaternion.fromEuler(
+                                            new Vector3(0, Math.toDegrees(yaw), 0)));
         } else {
-            BlockbenchVector target = context.cameraPosition();
-            BlockbenchVector up =
-                    context.worldRotation().inverse().transform(new BlockbenchVector(0, 1, 0));
+            Vector3 target = context.cameraPosition();
+            Vector3 up =
+                    context.worldRotation().inverse().transform(new Vector3(0, 1, 0));
             if (mode.equals("lookat_y")) {
-                BlockbenchVector delta = target.subtract(position);
+                Vector3 delta = target.subtract(position);
                 target = position.add(delta.subtract(up.multiply(delta.dot(up))));
             } else if (!mode.equals("lookat"))
                 throw new IllegalArgumentException("Unknown billboard facing mode: " + mode);
-            BlockbenchVector z = target.subtract(position).normalize();
-            if (z.length() == 0) z = new BlockbenchVector(0, 0, 1);
-            BlockbenchVector x = up.cross(z);
+            Vector3 z = target.subtract(position).normalize();
+            if (z.length() == 0) z = new Vector3(0, 0, 1);
+            Vector3 x = up.cross(z);
             if (x.length() == 0) {
                 // Matrix4.lookAt perturbs parallel forward/up by its native 0.0001 constant.
                 z =
                         z.add(
                                         Math.abs(up.z()) == 1
-                                                ? new BlockbenchVector(0.0001, 0, 0)
-                                                : new BlockbenchVector(0, 0, 0.0001))
+                                                ? new Vector3(0.0001, 0, 0)
+                                                : new Vector3(0, 0, 0.0001))
                                 .normalize();
                 x = up.cross(z);
             }
             x = x.normalize();
-            BlockbenchVector y = z.cross(x);
+            Vector3 y = z.cross(x);
             orientation =
-                    BlockbenchMatrix.of(
+                    Matrix4.of(
                                     new double[]{
                                             x.x(), x.y(), x.z(), 0, y.x(), y.y(), y.z(), 0, z.x(),
                                             z.y(), z.z(), 0, 0, 0, 0, 1
@@ -81,19 +85,19 @@ public final class BlockbenchBillboard {
                             .rotation();
         }
         double[] posed = pose.matrix(node.id()).values();
-        BlockbenchVector scale =
-                new BlockbenchVector(
-                        new BlockbenchVector(posed[0], posed[1], posed[2]).length(),
-                        new BlockbenchVector(posed[4], posed[5], posed[6]).length(),
-                        new BlockbenchVector(posed[8], posed[9], posed[10]).length());
-        BlockbenchMatrix matrix =
-                BlockbenchMatrix.transform(BlockbenchVector.ZERO, position, orientation, scale);
-        List<BlockbenchVector> vertices =
+        Vector3 scale =
+                new Vector3(
+                        new Vector3(posed[0], posed[1], posed[2]).length(),
+                        new Vector3(posed[4], posed[5], posed[6]).length(),
+                        new Vector3(posed[8], posed[9], posed[10]).length());
+        Matrix4 matrix =
+                Matrix4.transform(Vector3.ZERO, position, orientation, scale);
+        List<Vector3> vertices =
                 List.of(
-                                new BlockbenchVector(ox - width / 2, oy + height / 2, 0),
-                                new BlockbenchVector(ox - width / 2, oy - height / 2, 0),
-                                new BlockbenchVector(ox + width / 2, oy - height / 2, 0),
-                                new BlockbenchVector(ox + width / 2, oy + height / 2, 0))
+                                new Vector3(ox - width / 2, oy + height / 2, 0),
+                                new Vector3(ox - width / 2, oy - height / 2, 0),
+                                new Vector3(ox + width / 2, oy - height / 2, 0),
+                                new Vector3(ox + width / 2, oy + height / 2, 0))
                         .stream()
                         .map(p -> matrix.transform(p).multiply(1.0 / 16))
                         .toList();
@@ -104,13 +108,13 @@ public final class BlockbenchBillboard {
                 v0 = component(face, "uv", 1, 0) / texture.uvHeight();
         double u1 = component(face, "uv", 2, texture.uvWidth()) / texture.uvWidth(),
                 v1 = component(face, "uv", 3, texture.uvHeight()) / texture.uvHeight();
-        List<BlockbenchVector> corners =
+        List<Vector3> corners =
                 List.of(
-                        new BlockbenchVector(u0, v0, 0),
-                        new BlockbenchVector(u0, v1, 0),
-                        new BlockbenchVector(u1, v1, 0),
-                        new BlockbenchVector(u1, v0, 0));
-        List<BlockbenchVector> uv = new ArrayList<>();
+                        new Vector3(u0, v0, 0),
+                        new Vector3(u0, v1, 0),
+                        new Vector3(u1, v1, 0),
+                        new Vector3(u1, v0, 0));
+        List<Vector3> uv = new ArrayList<>();
         for (int i = 0; i < 4; i++) uv.add(corners.get(Math.floorMod(i + rotation / 90, 4)));
         return List.of(
                 new BlockbenchQuad(
@@ -118,7 +122,7 @@ public final class BlockbenchBillboard {
                         index,
                         vertices,
                         uv,
-                        orientation.transform(new BlockbenchVector(0, 0, 1)),
+                        orientation.transform(new Vector3(0, 0, 1)),
                         -1,
                         true,
                         0));

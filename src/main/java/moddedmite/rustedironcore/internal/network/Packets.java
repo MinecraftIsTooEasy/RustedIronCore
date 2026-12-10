@@ -4,6 +4,7 @@ import moddedmite.rustedironcore.internal.delegate.network.Packet4UpdateTimeDele
 import moddedmite.rustedironcore.internal.delegate.network.Packet92UpdateTimeSmallDelegate;
 import moddedmite.rustedironcore.network.PacketReader;
 import moddedmite.rustedironcore.internal.network.packets.S2COpenGuiTips;
+import moddedmite.rustedironcore.internal.network.packets.S2COpenWindow;
 import moddedmite.rustedironcore.internal.network.packets.S2CSyncNutritionLimit;
 import moddedmite.rustedironcore.internal.network.packets.S2CSyncTradeRecipe;
 import moddedmite.rustedironcore.internal.network.packets.S2CUpdateNutrition;
@@ -18,6 +19,7 @@ import net.minecraft.ResourceLocation;
 public class Packets {
 
     public static final String CompactID = "RIC";
+    public static final ResourceLocation OpenWindow = new ResourceLocation(CompactID, "open_window");
     public static final ResourceLocation OpenGuiTips = new ResourceLocation(CompactID, "open_gui_tips");
     public static final ResourceLocation SyncTradeRecipe = new ResourceLocation(CompactID, "sync_trade_recipe");
     public static final ResourceLocation SyncNutritionLimit = new ResourceLocation(CompactID, "sync_nutrition_limit");
@@ -34,6 +36,7 @@ public class Packets {
     }
 
     public static void registerClientReaders() {
+        PacketReader.registerClientPacketReader(OpenWindow, S2COpenWindow::new);
         PacketReader.registerClientPacketReader(S2CInteractionSpawn.CHANNEL, S2CInteractionSpawn::new);
         PacketReader.registerClientPacketReader(S2CAdvancements.CHANNEL, S2CAdvancements::new);
         PacketReader.registerClientPacketReader(UpdateNutrition, S2CUpdateNutrition::new);

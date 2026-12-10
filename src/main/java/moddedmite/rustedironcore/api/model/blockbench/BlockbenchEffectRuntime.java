@@ -1,5 +1,7 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import com.google.gson.JsonObject;
 
 import moddedmite.rustedironcore.internal.client.render.ClientAnimationEffects;
@@ -78,7 +80,7 @@ public final class BlockbenchEffectRuntime implements BlockbenchEffectHandler {
                         : new BlockbenchAnimationContext(
                         context.world(), executor, context.modelToWorld());
         return new AnimationCommandSource(
-                execution, context.nodeMatrix(pose.get(), node).transform(BlockbenchVector.ZERO));
+                execution, context.nodeMatrix(pose.get(), node).transform(Vector3.ZERO));
     }
 
     @Override

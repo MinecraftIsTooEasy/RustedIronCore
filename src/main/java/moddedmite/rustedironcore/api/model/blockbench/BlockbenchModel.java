@@ -2,11 +2,14 @@ package moddedmite.rustedironcore.api.model.blockbench;
 
 import com.google.gson.JsonObject;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -21,6 +24,8 @@ public final class BlockbenchModel {
     private final List<BlockbenchTexture> textures;
     private final Map<String, BlockbenchAnimation> animations;
     private final JsonObject source;
+    private final List<BlockbenchNode> hierarchy;
+    private final Map<String, List<String>> children;
     private BlockbenchPose bindPose;
     private final Map<String, CachedGeometry> geometry = new HashMap<>();
 
@@ -50,6 +55,32 @@ public final class BlockbenchModel {
         this.textures = List.copyOf(textures);
         this.animations = Map.copyOf(animations);
         this.source = BlockbenchModelLoader.copy(source);
+        List<BlockbenchNode> hierarchy = new ArrayList<>();
+        Set<String> added = new HashSet<>();
+        Map<String, List<String>> children = new HashMap<>();
+        for (BlockbenchNode node : this.nodes.values()) {
+            addHierarchy(node, added, hierarchy);
+            if (node.parent() != null)
+                children.computeIfAbsent(node.parent(), ignored -> new ArrayList<>()).add(node.id());
+        }
+        this.hierarchy = List.copyOf(hierarchy);
+        children.replaceAll((parent, nodesBelow) -> List.copyOf(nodesBelow));
+        this.children = Map.copyOf(children);
+    }
+
+    private void addHierarchy(BlockbenchNode node, Set<String> added, List<BlockbenchNode> hierarchy) {
+        if (added.contains(node.id())) return;
+        if (node.parent() != null) addHierarchy(this.nodes.get(node.parent()), added, hierarchy);
+        added.add(node.id());
+        hierarchy.add(node);
+    }
+
+    List<BlockbenchNode> hierarchy() {
+        return this.hierarchy;
+    }
+
+    List<String> children(String nodeId) {
+        return this.children.getOrDefault(nodeId, List.of());
     }
 
     public String formatVersion() {

@@ -1,5 +1,7 @@
 package moddedmite.rustedironcore.internal.client.render;
 
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import com.google.gson.JsonObject;
 
 import moddedmite.rustedironcore.api.advancement.Advancements;
@@ -12,7 +14,6 @@ import moddedmite.rustedironcore.api.model.animatedjava.DisplayBlockState;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchAppearance;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchNode;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchPose;
-import moddedmite.rustedironcore.api.model.blockbench.BlockbenchVector;
 import moddedmite.rustedironcore.internal.client.chat.TextLineSplitter;
 import moddedmite.rustedironcore.mixin.accessor.OpenGlHelperAccessor;
 
@@ -63,7 +64,7 @@ public final class AnimatedJavaDisplayRenderer {
             buffer.put(matrix).flip();
             GL11.glMultMatrix(buffer);
             JsonObject data = node.data();
-            BlockbenchVector position = node.origin(), pivot = vector(data, "pivotOffset");
+            Vector3 position = node.origin(), pivot = vector(data, "pivotOffset");
             GL11.glTranslated(
                     (position.x() + pivot.x()) / 16,
                     (position.y() + pivot.y()) / 16,
@@ -86,10 +87,10 @@ public final class AnimatedJavaDisplayRenderer {
         }
     }
 
-    private static BlockbenchVector vector(JsonObject data, String key) {
-        if (!data.has(key)) return BlockbenchVector.ZERO;
+    private static Vector3 vector(JsonObject data, String key) {
+        if (!data.has(key)) return Vector3.ZERO;
         var a = data.getAsJsonArray(key);
-        return new BlockbenchVector(
+        return new Vector3(
                 a.get(0).getAsDouble(), a.get(1).getAsDouble(), a.get(2).getAsDouble());
     }
 

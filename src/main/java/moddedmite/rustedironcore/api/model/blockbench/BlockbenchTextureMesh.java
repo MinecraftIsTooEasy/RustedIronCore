@@ -1,5 +1,7 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
@@ -69,22 +71,22 @@ public final class BlockbenchTextureMesh {
                         : 1;
         double frameHeight = (double) image.height() / frames;
         List<BlockbenchQuad> quads = new ArrayList<>();
-        BlockbenchVector[] top = {
-                new BlockbenchVector(-texture.uvWidth(), 0, 0),
-                new BlockbenchVector(-texture.uvWidth(), 0, texture.uvHeight()),
-                new BlockbenchVector(0, 0, texture.uvHeight()),
-                BlockbenchVector.ZERO
+        Vector3[] top = {
+                new Vector3(-texture.uvWidth(), 0, 0),
+                new Vector3(-texture.uvWidth(), 0, texture.uvHeight()),
+                new Vector3(0, 0, texture.uvHeight()),
+                Vector3.ZERO
         };
-        List<BlockbenchVector> uv =
+        List<Vector3> uv =
                 List.of(
-                        new BlockbenchVector(1, 0, 0),
-                        new BlockbenchVector(1, 1, 0),
-                        new BlockbenchVector(0, 1, 0),
-                        BlockbenchVector.ZERO);
-        emit(quads, node, pose, texture, List.of(top), uv, new BlockbenchVector(0, 1, 0), false);
-        List<BlockbenchVector> bottom =
-                List.of(top).stream().map(v -> v.add(new BlockbenchVector(0, -1, 0))).toList();
-        emit(quads, node, pose, texture, bottom, uv, new BlockbenchVector(0, -1, 0), true);
+                        new Vector3(1, 0, 0),
+                        new Vector3(1, 1, 0),
+                        new Vector3(0, 1, 0),
+                        Vector3.ZERO);
+        emit(quads, node, pose, texture, List.of(top), uv, new Vector3(0, 1, 0), false);
+        List<Vector3> bottom =
+                List.of(top).stream().map(v -> v.add(new Vector3(0, -1, 0))).toList();
+        emit(quads, node, pose, texture, bottom, uv, new Vector3(0, -1, 0), true);
         List<String> signatures = new ArrayList<>();
         for (int i = 0; i < image.width() * frameHeight; i++) {
             StringBuilder key = new StringBuilder();
@@ -141,43 +143,43 @@ public final class BlockbenchTextureMesh {
             double ex,
             double ey,
             int direction) {
-        List<BlockbenchVector> vertices =
+        List<Vector3> vertices =
                 List.of(
                         point(sx, sy, 0, texture, image, frameHeight),
                         point(sx, sy, -1, texture, image, frameHeight),
                         point(ex, ey, -1, texture, image, frameHeight),
                         point(ex, ey, 0, texture, image, frameHeight));
-        BlockbenchVector normal;
+        Vector3 normal;
         if (sx == ex) {
             sx += 0.1 * -direction;
             ex += 0.4 * -direction;
             sy += 0.1;
             ey -= 0.1;
-            normal = new BlockbenchVector(-direction, 0, 0);
+            normal = new Vector3(-direction, 0, 0);
         } else {
             sy += 0.1 * direction;
             ey += 0.4 * direction;
             sx += 0.1;
             ex -= 0.1;
-            normal = new BlockbenchVector(0, 0, -direction);
+            normal = new Vector3(0, 0, -direction);
         }
-        List<BlockbenchVector> uv =
+        List<Vector3> uv =
                 List.of(
-                        new BlockbenchVector(ex / image.width(), sy / frameHeight, 0),
-                        new BlockbenchVector(ex / image.width(), ey / frameHeight, 0),
-                        new BlockbenchVector(sx / image.width(), ey / frameHeight, 0),
-                        new BlockbenchVector(sx / image.width(), sy / frameHeight, 0));
+                        new Vector3(ex / image.width(), sy / frameHeight, 0),
+                        new Vector3(ex / image.width(), ey / frameHeight, 0),
+                        new Vector3(sx / image.width(), ey / frameHeight, 0),
+                        new Vector3(sx / image.width(), sy / frameHeight, 0));
         emit(out, node, pose, texture, vertices, uv, normal, direction != 1);
     }
 
-    private static BlockbenchVector point(
+    private static Vector3 point(
             double x,
             double z,
             double y,
             BlockbenchTexture texture,
             BlockbenchImage image,
             double frameHeight) {
-        return new BlockbenchVector(
+        return new Vector3(
                 -x * texture.uvWidth() / image.width(), y, z * texture.uvHeight() / frameHeight);
     }
 
@@ -186,15 +188,15 @@ public final class BlockbenchTextureMesh {
             BlockbenchNode node,
             BlockbenchPose pose,
             BlockbenchTexture texture,
-            List<BlockbenchVector> vertices,
-            List<BlockbenchVector> uv,
-            BlockbenchVector normal,
+            List<Vector3> vertices,
+            List<Vector3> uv,
+            Vector3 normal,
             boolean reverse) {
-        BlockbenchVector scale =
-                BlockbenchModelLoader.vector(node.source(), "scale", BlockbenchVector.ONE);
-        BlockbenchVector pivot =
-                BlockbenchModelLoader.vector(node.source(), "local_pivot", BlockbenchVector.ZERO);
-        List<BlockbenchVector> positions = new ArrayList<>(), coords = new ArrayList<>();
+        Vector3 scale =
+                BlockbenchModelLoader.vector(node.source(), "scale", Vector3.ONE);
+        Vector3 pivot =
+                BlockbenchModelLoader.vector(node.source(), "local_pivot", Vector3.ZERO);
+        List<Vector3> positions = new ArrayList<>(), coords = new ArrayList<>();
         for (int index : reverse ? new int[]{0, 3, 2, 1} : new int[]{0, 1, 2, 3}) {
             positions.add(
                     pose.matrix(node.id())

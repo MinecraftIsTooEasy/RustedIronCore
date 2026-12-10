@@ -1,5 +1,8 @@
 package moddedmite.rustedironcore.api.model.animatedjava;
 
+import moddedmite.rustedironcore.api.math.Matrix4;
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import com.google.gson.JsonObject;
 
 import moddedmite.rustedironcore.api.entity.EntityIdentity;
@@ -7,9 +10,7 @@ import moddedmite.rustedironcore.api.entity.EntityTagAccess;
 import moddedmite.rustedironcore.api.entity.Interaction;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchAnimationContext;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchAnimationEvent;
-import moddedmite.rustedironcore.api.model.blockbench.BlockbenchMatrix;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchNode;
-import moddedmite.rustedironcore.api.model.blockbench.BlockbenchVector;
 import moddedmite.rustedironcore.internal.model.ModelEntityData;
 
 import net.minecraft.Entity;
@@ -147,10 +148,10 @@ final class AnimatedJavaLifecycle implements AutoCloseable {
     }
 
     private void move(BlockbenchNode node, Entity entity) {
-        BlockbenchMatrix matrix = context.nodeMatrix(rig.player().pose(), node);
-        BlockbenchVector position = matrix.transform(BlockbenchVector.ZERO);
-        BlockbenchVector direction =
-                matrix.transformDirection(new BlockbenchVector(0, 0, 1)).normalize();
+        Matrix4 matrix = context.nodeMatrix(rig.player().pose(), node);
+        Vector3 position = matrix.transform(Vector3.ZERO);
+        Vector3 direction =
+                matrix.transformDirection(new Vector3(0, 0, 1)).normalize();
         float yaw = (float) Math.toDegrees(Math.atan2(-direction.x(), direction.z()));
         float pitch = (float) -Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, direction.y()))));
         entity.setPositionAndRotation(position.x(), position.y(), position.z(), yaw, pitch);

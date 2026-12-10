@@ -1,5 +1,8 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.api.math.Matrix4;
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
@@ -17,33 +20,33 @@ public final class BlockbenchMesh {
     public static List<BlockbenchTriangle> bake(
             BlockbenchModel model, BlockbenchPose pose, BlockbenchNode node) {
         JsonObject mesh = node.source();
-        Map<String, BlockbenchVector> vertices = new LinkedHashMap<>();
+        Map<String, Vector3> vertices = new LinkedHashMap<>();
         for (var entry : mesh.getAsJsonObject("vertices").entrySet()) {
             var p = entry.getValue().getAsJsonArray();
             vertices.put(
                     entry.getKey(),
-                    new BlockbenchVector(
+                    new Vector3(
                             p.get(0).getAsDouble(),
                             p.get(1).getAsDouble(),
                             p.get(2).getAsDouble()));
         }
-        Map<String, BlockbenchVector> normalSums = new HashMap<>();
+        Map<String, Vector3> normalSums = new HashMap<>();
         Map<String, Integer> normalCounts = new HashMap<>();
         JsonObject faces = mesh.getAsJsonObject("faces");
         for (var entry : faces.entrySet()) {
             List<String> keys = keys(entry.getValue().getAsJsonObject());
             if (keys.size() < 3) continue;
-            BlockbenchVector normal = normal(vertices, keys);
+            Vector3 normal = normal(vertices, keys);
             for (String key : keys) {
-                normalSums.merge(key, normal, BlockbenchVector::add);
+                normalSums.merge(key, normal, Vector3::add);
                 normalCounts.merge(key, 1, Integer::sum);
             }
         }
         boolean smooth = BlockbenchModelLoader.string(mesh, "shading", "flat").equals("smooth");
-        Map<String, BlockbenchMatrix> skinning =
+        Map<String, Matrix4> skinning =
                 BlockbenchSkinning.transforms(model, pose, node, vertices.keySet());
         List<BlockbenchTriangle> result = new ArrayList<>();
-        BlockbenchMatrix matrix = pose.matrix(node.id());
+        Matrix4 matrix = pose.matrix(node.id());
         for (var entry : faces.entrySet()) {
             JsonObject face = entry.getValue().getAsJsonObject();
             List<String> keys = keys(face);
@@ -52,24 +55,24 @@ public final class BlockbenchMesh {
             if (keys.size() > 4)
                 throw new IllegalArgumentException(
                         "Blockbench mesh faces support three or four vertices");
-            BlockbenchVector flat = normal(vertices, keys);
+            Vector3 flat = normal(vertices, keys);
             keys = sorted(vertices, keys);
             int texture =
                     BlockbenchGeometry.resolveTexture(model, face.get("texture").getAsString());
             BlockbenchTexture tex = model.textures().get(texture);
             for (int t = 1; t < keys.size() - 1; t++) {
-                List<BlockbenchVector> positions = new ArrayList<>(),
+                List<Vector3> positions = new ArrayList<>(),
                         uvs = new ArrayList<>(),
                         normals = new ArrayList<>();
                 for (int index : new int[]{0, t, t + 1}) {
                     String key = keys.get(index);
-                    BlockbenchMatrix skin = skinning.getOrDefault(key, BlockbenchMatrix.IDENTITY);
+                    Matrix4 skin = skinning.getOrDefault(key, Matrix4.IDENTITY);
                     positions.add(
                             matrix.transform(skin.transform(vertices.get(key)).add(node.origin()))
                                     .multiply(1.0 / 16));
                     var uv = face.getAsJsonObject("uv").getAsJsonArray(key);
                     uvs.add(
-                            new BlockbenchVector(
+                            new Vector3(
                                     uv.get(0).getAsDouble() / tex.uvWidth(),
                                     uv.get(1).getAsDouble() / tex.uvHeight(),
                                     0));
@@ -94,8 +97,8 @@ public final class BlockbenchMesh {
         return keys;
     }
 
-    private static BlockbenchVector normal(
-            Map<String, BlockbenchVector> vertices, List<String> keys) {
+    private static Vector3 normal(
+            Map<String, Vector3> vertices, List<String> keys) {
         keys = sorted(vertices, keys);
         return vertices.get(keys.get(1))
                 .subtract(vertices.get(keys.get(0)))
@@ -103,9 +106,9 @@ public final class BlockbenchMesh {
                 .normalize();
     }
 
-    private static List<String> sorted(Map<String, BlockbenchVector> vertices, List<String> keys) {
+    private static List<String> sorted(Map<String, Vector3> vertices, List<String> keys) {
         if (keys.size() < 4) return keys;
-        BlockbenchVector a = vertices.get(keys.get(0)),
+        Vector3 a = vertices.get(keys.get(0)),
                 b = vertices.get(keys.get(1)),
                 c = vertices.get(keys.get(2)),
                 d = vertices.get(keys.get(3));
@@ -117,10 +120,10 @@ public final class BlockbenchMesh {
     }
 
     private static boolean opposite(
-            BlockbenchVector a, BlockbenchVector b, BlockbenchVector top, BlockbenchVector check) {
-        BlockbenchVector line = b.subtract(a);
+            Vector3 a, Vector3 b, Vector3 top, Vector3 check) {
+        Vector3 line = b.subtract(a);
         double length = line.dot(line);
-        BlockbenchVector closest =
+        Vector3 closest =
                 length == 0 ? a : a.add(line.multiply(top.subtract(a).dot(line) / length));
         return closest.subtract(top).dot(check.subtract(b)) > 0;
     }

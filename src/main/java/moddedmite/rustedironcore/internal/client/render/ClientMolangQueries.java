@@ -1,7 +1,8 @@
 package moddedmite.rustedironcore.internal.client.render;
 
-import moddedmite.rustedironcore.api.model.blockbench.BlockbenchMatrix;
-import moddedmite.rustedironcore.api.model.blockbench.BlockbenchVector;
+import moddedmite.rustedironcore.api.math.Matrix4;
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import moddedmite.rustedironcore.api.model.blockbench.MolangRuntime;
 
 import net.minecraft.Entity;
@@ -17,7 +18,7 @@ import java.nio.DoubleBuffer;
  */
 public final class ClientMolangQueries {
 
-    private static BlockbenchVector camera = BlockbenchVector.ZERO;
+    private static Vector3 camera = Vector3.ZERO;
     private static float yaw, pitch;
 
     public static void update(float partialTick) {
@@ -26,10 +27,10 @@ public final class ClientMolangQueries {
         GL11.glGetDouble(GL11.GL_MODELVIEW_MATRIX, buffer);
         double[] values = new double[16];
         buffer.get(values);
-        BlockbenchVector offset =
-                BlockbenchMatrix.of(values).inverseTransform(BlockbenchVector.ZERO);
+        Vector3 offset =
+                Matrix4.of(values).inverseTransform(Vector3.ZERO);
         camera =
-                new BlockbenchVector(
+                new Vector3(
                         view.lastTickPosX + (view.posX - view.lastTickPosX) * partialTick,
                         view.lastTickPosY + (view.posY - view.lastTickPosY) * partialTick,
                         view.lastTickPosZ + (view.posZ - view.lastTickPosZ) * partialTick)
@@ -45,7 +46,7 @@ public final class ClientMolangQueries {
                         * (front ? -1 : 1);
     }
 
-    public static BlockbenchVector cameraPosition() {
+    public static Vector3 cameraPosition() {
         return camera;
     }
 
@@ -69,9 +70,9 @@ public final class ClientMolangQueries {
         runtime.function(
                 "query.rotation_to_camera",
                 args -> {
-                    BlockbenchVector difference =
+                    Vector3 difference =
                             camera.subtract(
-                                    new BlockbenchVector(entity.posX, entity.posY, entity.posZ));
+                                    new Vector3(entity.posX, entity.posY, entity.posZ));
                     return ((Number) args.get(0)).intValue() == 0
                             ? -Math.toDegrees(
                             Math.atan2(
@@ -100,7 +101,7 @@ public final class ClientMolangQueries {
     }
 
     private static double distance(Entity entity) {
-        return camera.subtract(new BlockbenchVector(entity.posX, entity.posY, entity.posZ))
+        return camera.subtract(new Vector3(entity.posX, entity.posY, entity.posZ))
                 .length();
     }
 

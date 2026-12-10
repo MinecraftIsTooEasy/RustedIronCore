@@ -1,5 +1,7 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -159,11 +161,11 @@ public final class BlockbenchModelLoader {
         return o.has(field) && !o.get(field).isJsonNull() ? o.get(field).getAsString() : fallback;
     }
 
-    static BlockbenchVector vector(JsonObject o, String field, BlockbenchVector fallback) {
+    static Vector3 vector(JsonObject o, String field, Vector3 fallback) {
         if (!o.has(field)) return fallback;
         JsonArray v = o.getAsJsonArray(field);
         if (v.size() != 3) throw new IllegalArgumentException("Expected 3 components for " + field);
-        return new BlockbenchVector(
+        return new Vector3(
                 v.get(0).getAsDouble(), v.get(1).getAsDouble(), v.get(2).getAsDouble());
     }
 }

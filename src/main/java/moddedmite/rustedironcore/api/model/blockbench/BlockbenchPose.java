@@ -1,20 +1,39 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.api.math.Matrix4;
+import moddedmite.rustedironcore.api.math.Quaternion;
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * Immutable evaluated rig; coordinates stay in Blockbench pixels until vertex emission.
  */
 public final class BlockbenchPose {
 
-    private final Map<String, BlockbenchMatrix> matrices;
+    private final Map<String, Matrix4> matrices;
     private final Map<String, Boolean> visibility;
+    private final Map<String, Matrix4> localMatrices;
+    private final Map<String, List<? extends BlockbenchPrimitive>> geometry = new HashMap<>();
 
-    BlockbenchPose(Map<String, BlockbenchMatrix> matrices, Map<String, Boolean> visibility) {
+    synchronized List<? extends BlockbenchPrimitive> cachedGeometry(
+            BlockbenchNode node, Supplier<List<? extends BlockbenchPrimitive>> bake) {
+        return this.geometry.computeIfAbsent(node.id(), ignored -> List.copyOf(bake.get()));
+    }
+
+    BlockbenchPose(Map<String, Matrix4> matrices, Map<String, Boolean> visibility,
+                   Map<String, Matrix4> localMatrices) {
         this.matrices = Map.copyOf(matrices);
         this.visibility = Map.copyOf(visibility);
+        this.localMatrices = Map.copyOf(localMatrices);
+    }
+
+    Matrix4 localMatrix(String node) {
+        return this.localMatrices.get(node);
     }
 
     /**
@@ -61,9 +80,9 @@ public final class BlockbenchPose {
         // Animator.stackAnimations evaluates every parent layer before any child layers.
         for (BlockbenchNode node : builder.hierarchy()) {
             for (int i = 0; i < active.size(); i++) {
-                BlockbenchQuaternion parent =
+                Quaternion parent =
                         node.parent() == null
-                                ? BlockbenchQuaternion.IDENTITY
+                                ? Quaternion.IDENTITY
                                 : builder.matrix(node.parent()).rotation();
                 builder.set(
                         node.id(),
@@ -85,8 +104,8 @@ public final class BlockbenchPose {
     /**
      * Returns the posed node transform in pixel units; an unknown UUID throws.
      */
-    public BlockbenchMatrix matrix(String nodeId) {
-        BlockbenchMatrix matrix = matrices.get(nodeId);
+    public Matrix4 matrix(String nodeId) {
+        Matrix4 matrix = matrices.get(nodeId);
         if (matrix == null) throw new IllegalArgumentException("Unknown pose node: " + nodeId);
         return matrix;
     }
@@ -98,13 +117,13 @@ public final class BlockbenchPose {
         return visibility.getOrDefault(nodeId, false);
     }
 
-    public BlockbenchMatrix objectMatrix(BlockbenchNode node) {
+    public Matrix4 objectMatrix(BlockbenchNode node) {
         return matrix(node.id())
                 .multiply(
-                        BlockbenchMatrix.transform(
-                                BlockbenchVector.ZERO,
+                        Matrix4.transform(
+                                Vector3.ZERO,
                                 node.origin(),
-                                BlockbenchQuaternion.IDENTITY,
-                                BlockbenchVector.ONE));
+                                Quaternion.IDENTITY,
+                                Vector3.ONE));
     }
 }

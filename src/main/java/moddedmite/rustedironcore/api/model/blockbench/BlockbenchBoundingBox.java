@@ -1,5 +1,8 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.api.math.Matrix4;
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import java.util.Set;
 
 /**
@@ -7,17 +10,17 @@ import java.util.Set;
  */
 public record BlockbenchBoundingBox(
         String nodeId,
-        BlockbenchVector from,
-        BlockbenchVector to,
+        Vector3 from,
+        Vector3 to,
         Set<String> functions,
-        BlockbenchMatrix transform) {
+        Matrix4 transform) {
 
     public BlockbenchBoundingBox {
         functions = Set.copyOf(functions);
     }
 
-    public boolean contains(BlockbenchVector point) {
-        BlockbenchVector p = transform.inverseTransform(point);
+    public boolean contains(Vector3 point) {
+        Vector3 p = transform.inverseTransform(point);
         return p.x() >= from.x()
                 && p.x() <= to.x()
                 && p.y() >= from.y()
@@ -29,8 +32,8 @@ public record BlockbenchBoundingBox(
     /**
      * Returns segment fraction, or positive infinity on a miss; transforms retain rotated boxes.
      */
-    public double intersect(BlockbenchVector start, BlockbenchVector end) {
-        BlockbenchVector a = transform.inverseTransform(start),
+    public double intersect(Vector3 start, Vector3 end) {
+        Vector3 a = transform.inverseTransform(start),
                 b = transform.inverseTransform(end),
                 delta = b.subtract(a);
         double near = 0, far = 1;
@@ -68,9 +71,9 @@ public record BlockbenchBoundingBox(
                                 Double.NEGATIVE_INFINITY
                         };
         for (int i = 0; i < 8; i++) {
-            BlockbenchVector p =
+            Vector3 p =
                     transform.transform(
-                            new BlockbenchVector(
+                            new Vector3(
                                     (i & 1) == 0 ? from.x() : to.x(),
                                     (i & 2) == 0 ? from.y() : to.y(),
                                     (i & 4) == 0 ? from.z() : to.z()));
@@ -81,9 +84,9 @@ public record BlockbenchBoundingBox(
         }
         return new BlockbenchBoundingBox(
                 nodeId,
-                new BlockbenchVector(min[0], min[1], min[2]),
-                new BlockbenchVector(max[0], max[1], max[2]),
+                new Vector3(min[0], min[1], min[2]),
+                new Vector3(max[0], max[1], max[2]),
                 functions,
-                BlockbenchMatrix.IDENTITY);
+                Matrix4.IDENTITY);
     }
 }

@@ -9,6 +9,7 @@ import moddedmite.rustedironcore.internal.client.render.TransparencyPipeline;
 import moddedmite.rustedironcore.internal.client.render.OutlinePipeline;
 import moddedmite.rustedironcore.internal.client.render.GlintPipeline;
 import moddedmite.rustedironcore.internal.client.render.ClientAnimationEffects;
+import moddedmite.rustedironcore.internal.client.render.EquipmentModelPipeline;
 import moddedmite.rustedironcore.internal.client.render.TerrainSection;
 import moddedmite.rustedironcore.internal.client.chat.ComponentTranslationManager;
 import moddedmite.rustedironcore.internal.client.hud.ClientHud;
@@ -49,6 +50,7 @@ public abstract class MinecraftMixin {
         Handlers.Initialization.onClientStarted(Minecraft.getMinecraft());
         ((ReloadableResourceManager) this.getResourceManager()).registerReloadListener(JsonBlockModelManager.INSTANCE);
         ((ReloadableResourceManager) this.getResourceManager()).registerReloadListener(BlockbenchModels.INSTANCE);
+        ((ReloadableResourceManager) this.getResourceManager()).registerReloadListener(EquipmentModelPipeline::reload);
         ((ReloadableResourceManager) this.getResourceManager()).registerReloadListener(TransparencyPipeline::reload);
         ((ReloadableResourceManager) this.getResourceManager()).registerReloadListener(resources -> OutlinePipeline.close());
         ((ReloadableResourceManager) this.getResourceManager()).registerReloadListener(resources -> GlintPipeline.close());

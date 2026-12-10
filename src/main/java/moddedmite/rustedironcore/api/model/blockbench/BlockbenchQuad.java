@@ -1,5 +1,7 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import java.util.Collections;
 import java.util.List;
 
@@ -9,9 +11,9 @@ import java.util.List;
 public record BlockbenchQuad(
         String nodeId,
         int textureIndex,
-        List<BlockbenchVector> vertices,
-        List<BlockbenchVector> uv,
-        BlockbenchVector normal,
+        List<Vector3> vertices,
+        List<Vector3> uv,
+        Vector3 normal,
         int tintIndex,
         boolean shade,
         int lightEmission)
@@ -25,7 +27,7 @@ public record BlockbenchQuad(
     }
 
     @Override
-    public List<BlockbenchVector> normals() {
+    public List<Vector3> normals() {
         return Collections.nCopies(4, normal);
     }
 }

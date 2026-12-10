@@ -1,7 +1,8 @@
 package moddedmite.rustedironcore.internal.command;
 
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchAnimationContext;
-import moddedmite.rustedironcore.api.model.blockbench.BlockbenchVector;
 
 import net.minecraft.ChatMessageComponent;
 import net.minecraft.ChunkCoordinates;
@@ -10,7 +11,7 @@ import net.minecraft.World;
 /**
  * Function permission and locator position, with the actual rig owner as executor.
  */
-public record AnimationCommandSource(BlockbenchAnimationContext context, BlockbenchVector position)
+public record AnimationCommandSource(BlockbenchAnimationContext context, Vector3 position)
         implements FunctionCommandSource {
 
     @Override

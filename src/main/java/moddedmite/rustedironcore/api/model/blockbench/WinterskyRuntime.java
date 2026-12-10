@@ -1,5 +1,7 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import com.google.gson.JsonParser;
 
 import org.mozilla.javascript.BaseFunction;
@@ -63,7 +65,7 @@ public final class WinterskyRuntime implements AutoCloseable {
                         sounds.accept(
                                 new ParticleSoundEvent(
                                         Context.toString(args[0]),
-                                        new BlockbenchVector(
+                                        new Vector3(
                                                 Context.toNumber(args[1]),
                                                 Context.toNumber(args[2]),
                                                 Context.toNumber(args[3]))));
@@ -108,7 +110,7 @@ public final class WinterskyRuntime implements AutoCloseable {
     }
 
     public synchronized List<ParticleMesh> frame(
-            BlockbenchVector camera, double yawRadians, double pitchRadians) {
+            Vector3 camera, double yawRadians, double pitchRadians) {
         String json =
                 Context.toString(
                         call(

@@ -1,5 +1,7 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
@@ -9,6 +11,8 @@ import moddedmite.rustedironcore.api.model.JsonBlockModelManager;
 import moddedmite.rustedironcore.api.model.animatedjava.AnimatedJavaBlueprint;
 import moddedmite.rustedironcore.api.model.animatedjava.DisplayBlockState;
 import moddedmite.rustedironcore.internal.client.texture.BlockbenchTextureInstance;
+import moddedmite.rustedironcore.internal.client.texture.BlockbenchTextureAtlas;
+import moddedmite.rustedironcore.internal.client.render.BlockbenchVertexData;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -22,6 +26,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -45,8 +50,9 @@ public final class BlockbenchModels implements ResourceManagerReloadListener {
     private final Map<Identifier, BlockbenchModel> models = new HashMap<>();
     private final Set<Identifier> registered = new LinkedHashSet<>();
     private final Map<Identifier, AnimatedJavaBlueprint> blueprints = new HashMap<>();
-    private final Map<BlockbenchModel, Map<Integer, BlockbenchTextureInstance>> textures =
+    private final Map<BlockbenchModel, Map<BlockbenchTexture, BlockbenchTextureInstance>> textures =
             new IdentityHashMap<>();
+    private final Map<BlockbenchModel, BlockbenchTextureAtlas> atlases = new IdentityHashMap<>();
     private long textureEpoch = System.nanoTime();
     private final Map<BlockbenchTexture, BlockbenchImage> images = new HashMap<>();
 
@@ -160,26 +166,82 @@ public final class BlockbenchModels implements ResourceManagerReloadListener {
         return resolver(model, () -> elapsedSeconds);
     }
 
+    /**
+     * Packs a cube/mesh model's static embedded images into one shared texture atlas. Reuse the
+     * returned resolver to batch different texture slots/appearance variants without reordering.
+     * Original sprite mips are generated independently and receive repeat borders at every level.
+     * Model UVs must lie in [0,1]; texture animation and non-embedded resources use {@link #textures}.
+     * Model pose animation remains supported and independent of texture pixels.
+     *
+     * <p>Client render thread with a current GL context only, after resource initialization.
+     * GPU upload is lazy on the first bind. The result is shared until {@link #release} or resource
+     * reload; obtain it again after reload. Do not retain/reuse a released resolver.
+     *
+     * @param model shared model definition with one or more static embedded textures; non-null
+     * @return shared atlas resolver; never null
+     * @throws IllegalArgumentException if textures animate, are external, or geometry uses UV tiling
+     * @throws IllegalStateException if an embedded image cannot be read
+     * @throws net.minecraft.StitcherException if the images do not fit the GPU texture size limit
+     */
+    public BlockbenchTextureResolver staticAtlasTextures(BlockbenchModel model) {
+        return this.atlases.computeIfAbsent(model, this::createStaticAtlas);
+    }
+
+    private BlockbenchTextureAtlas createStaticAtlas(BlockbenchModel model) {
+        if (model.textures().isEmpty()) throw new IllegalArgumentException("A model atlas requires textures");
+        List<BlockbenchImage> images = new ArrayList<>();
+        for (BlockbenchTexture texture : model.textures()) {
+            if (!texture.source().startsWith("data:image/"))
+                throw new IllegalArgumentException("A static model atlas requires embedded textures");
+            BlockbenchImage image = image(texture);
+            if (new BlockbenchTextureAnimation(
+                    model, texture, image.width(), image.height(), image.pixels()).frameCount() != 1)
+                throw new IllegalArgumentException("Animated images require a time-aware texture resolver");
+            images.add(image);
+        }
+        for (BlockbenchNode node : model.nodes().values()) {
+            if (!node.type().equals("cube") && !node.type().equals("mesh")) {
+                if (Set.of("group", "armature", "armature_bone", "locator", "null_object", "bounding_box")
+                        .contains(node.type()) || node.isInteraction()) continue;
+                throw new IllegalArgumentException("A static model atlas supports cube/mesh geometry only");
+            }
+            for (BlockbenchPrimitive primitive : BlockbenchGeometry.bakeNode(
+                    model, model.bindPose(), node, BlockbenchGeometryContext.DEFAULT))
+                for (Vector3 uv : primitive.uv())
+                    if (uv.x() < 0 || uv.x() > 1 || uv.y() < 0 || uv.y() > 1)
+                        throw new IllegalArgumentException("Tiled UVs require separate model textures");
+        }
+        return new BlockbenchTextureAtlas(images);
+    }
+
     private BlockbenchTextureResolver resolver(BlockbenchModel model, DoubleSupplier seconds) {
         return new BlockbenchTextureResolver() {
             private double time;
+            private BlockbenchTexture boundTexture;
+            private BlockbenchTextureInstance bound;
 
             @Override
             public void bind(BlockbenchTexture texture) {
                 time = seconds.getAsDouble();
-                BlockbenchModels.this.bind(model, texture, time);
+                bound = BlockbenchModels.this.bind(model, texture, time);
+                boundTexture = texture;
             }
 
             @Override
-            public BlockbenchVector mapUv(BlockbenchTexture texture, BlockbenchVector uv) {
-                return textures.get(model).get(texture.index()).mapUv(uv, time);
+            public Vector3 mapUv(BlockbenchTexture texture, Vector3 uv) {
+                return (texture == boundTexture ? bound : textures.get(model).get(texture)).mapUv(uv, time);
+            }
+
+            @Override
+            public BlockbenchUvTransform uvTransform(BlockbenchTexture texture) {
+                return bound.uvTransform(time);
             }
         };
     }
 
-    private void bind(BlockbenchModel model, BlockbenchTexture texture, double seconds) {
+    private BlockbenchTextureInstance bind(BlockbenchModel model, BlockbenchTexture texture, double seconds) {
         try {
-            bindTexture(model, texture, seconds);
+            return bindTexture(model, texture, seconds);
         } catch (IOException e) {
             throw new IllegalStateException("Cannot load Blockbench texture " + texture.name(), e);
         }
@@ -195,13 +257,11 @@ public final class BlockbenchModels implements ResourceManagerReloadListener {
     private BlockbenchImage loadImage(BlockbenchTexture texture) {
         if (texture.source().startsWith("data:image/"))
             return BlockbenchImageProvider.EMBEDDED.load(texture);
-        String file = texture.name().endsWith(".png") ? texture.name() : texture.name() + ".png";
-        String path =
-                "textures/" + (texture.folder().isEmpty() ? "" : texture.folder() + "/") + file;
+        Identifier resource = texture.resource();
         try (var stream =
                      Minecraft.getMinecraft()
                              .getResourceManager()
-                             .getResource(new ResourceLocation(texture.namespace(), path))
+                             .getResource(new ResourceLocation(resource.getNamespace(), resource.getPath()))
                              .getInputStream()) {
             BufferedImage image = ImageIO.read(stream);
             if (image == null) throw new IOException("Invalid image");
@@ -212,15 +272,15 @@ public final class BlockbenchModels implements ResourceManagerReloadListener {
                             0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth()));
         } catch (IOException failure) {
             throw new IllegalStateException(
-                    "Cannot read texture geometry resource " + path, failure);
+                    "Cannot read texture geometry resource " + resource, failure);
         }
     }
 
-    private void bindTexture(BlockbenchModel model, BlockbenchTexture texture, double seconds)
+    private BlockbenchTextureInstance bindTexture(BlockbenchModel model, BlockbenchTexture texture, double seconds)
             throws IOException {
-        Map<Integer, BlockbenchTextureInstance> loaded =
+        Map<BlockbenchTexture, BlockbenchTextureInstance> loaded =
                 textures.computeIfAbsent(model, ignored -> new HashMap<>());
-        BlockbenchTextureInstance dynamic = loaded.get(texture.index());
+        BlockbenchTextureInstance dynamic = loaded.get(texture);
         if (dynamic == null) {
             BufferedImage image;
             JsonObject metadata = null;
@@ -235,13 +295,8 @@ public final class BlockbenchModels implements ResourceManagerReloadListener {
                     image = ImageIO.read(bytes);
                 }
             } else {
-                String file =
-                        texture.name().endsWith(".png") ? texture.name() : texture.name() + ".png";
-                String path =
-                        "textures/"
-                                + (texture.folder().isEmpty() ? "" : texture.folder() + "/")
-                                + file;
-                ResourceLocation location = new ResourceLocation(texture.namespace(), path);
+                Identifier resource = texture.resource();
+                ResourceLocation location = new ResourceLocation(resource.getNamespace(), resource.getPath());
                 try (var stream =
                              Minecraft.getMinecraft()
                                      .getResourceManager()
@@ -257,7 +312,7 @@ public final class BlockbenchModels implements ResourceManagerReloadListener {
                                                  .getResourceManager()
                                                  .getResource(
                                                          new ResourceLocation(
-                                                                 texture.namespace(), path + ".mcmeta"))
+                                                         resource.getNamespace(), resource.getPath() + ".mcmeta"))
                                                  .getInputStream(),
                                          StandardCharsets.UTF_8)) {
                         metadata =
@@ -287,9 +342,10 @@ public final class BlockbenchModels implements ResourceManagerReloadListener {
                                             0,
                                             image.getWidth()),
                                     metadata));
-            loaded.put(texture.index(), dynamic);
+            loaded.put(texture, dynamic);
         }
         dynamic.bind(seconds);
+        return dynamic;
     }
 
     /**
@@ -298,8 +354,10 @@ public final class BlockbenchModels implements ResourceManagerReloadListener {
      * releasing a shared definition. Resource reload releases all cached models automatically.
      */
     public void release(BlockbenchModel model) {
+        BlockbenchTextureAtlas atlas = this.atlases.remove(model);
+        if (atlas != null) atlas.close();
         for (BlockbenchTexture texture : model.textures()) images.remove(texture);
-        Map<Integer, BlockbenchTextureInstance> loaded = textures.remove(model);
+        Map<BlockbenchTexture, BlockbenchTextureInstance> loaded = textures.remove(model);
         if (loaded != null)
             for (BlockbenchTextureInstance texture : loaded.values()) texture.close();
         models.values().removeIf(value -> value == model);
@@ -308,8 +366,11 @@ public final class BlockbenchModels implements ResourceManagerReloadListener {
 
     @Override
     public void onResourceManagerReload(ResourceManager manager) {
+        BlockbenchVertexData.clear();
         images.clear();
-        for (BlockbenchModel model : List.copyOf(textures.keySet())) release(model);
+        Set<BlockbenchModel> loaded = new LinkedHashSet<>(textures.keySet());
+        loaded.addAll(this.atlases.keySet());
+        for (BlockbenchModel model : loaded) release(model);
         models.clear();
         blueprints.clear();
         textureEpoch = System.nanoTime();

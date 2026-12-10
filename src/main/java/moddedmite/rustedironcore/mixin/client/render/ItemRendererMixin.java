@@ -5,6 +5,7 @@ import moddedmite.rustedironcore.api.model.JsonBlockModelManager;
 import moddedmite.rustedironcore.api.model.JsonHeldItemTransforms;
 import moddedmite.rustedironcore.api.model.JsonModelRenderContext;
 import moddedmite.rustedironcore.api.model.JsonModernHeldItemRenderer;
+import moddedmite.rustedironcore.internal.client.render.EquipmentModelPipeline;
 import net.minecraft.Block;
 import net.minecraft.EntityLivingBase;
 import net.minecraft.Icon;
@@ -27,6 +28,10 @@ public abstract class ItemRendererMixin {
         }
 
         JsonModelDisplayContext context = JsonModelRenderContext.currentOr(JsonModelDisplayContext.FIRST_PERSON_RIGHT_HAND);
+        if (EquipmentModelPipeline.skipLegacyItemPass(par1EntityLivingBase, par2ItemStack, context, par3)) {
+            ci.cancel();
+            return;
+        }
         boolean rendered;
         GL11.glPushMatrix();
         try {
