@@ -28,7 +28,6 @@ public final class EquipmentModels {
     /**
      * Registers a shared appearance adapter during client initialization. Registrations survive
      * resource reload; the adapter must query current resources and keep entity state render-local.
-     * Base-layer decorators and pure glint selectors share this registration and its ordering.
      * Optional integrations must register only when their dependencies are available.
      * @param id unique namespaced extension ID; non-null
      * @param extension texture/material decorator; non-null, render-thread calls only

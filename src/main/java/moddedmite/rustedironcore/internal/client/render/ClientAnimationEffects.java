@@ -1,5 +1,7 @@
 package moddedmite.rustedironcore.internal.client.render;
 
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import com.google.gson.JsonObject;
 
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchAnimationContext;
@@ -7,7 +9,6 @@ import moddedmite.rustedironcore.api.model.blockbench.BlockbenchEffects;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchModel;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchNode;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchPose;
-import moddedmite.rustedironcore.api.model.blockbench.BlockbenchVector;
 import moddedmite.rustedironcore.api.model.blockbench.MolangRuntime;
 import moddedmite.rustedironcore.api.model.blockbench.ParticleMesh;
 import moddedmite.rustedironcore.api.model.blockbench.ParticleSoundEvent;
@@ -96,10 +97,10 @@ public final class ClientAnimationEffects implements AutoCloseable {
     public void sound(JsonObject point) {
         BlockbenchNode locator =
                 node(point.has("locator") ? point.get("locator").getAsString() : "");
-        BlockbenchVector position =
+        Vector3 position =
                 context == null
-                        ? BlockbenchVector.ZERO
-                        : context.nodeMatrix(pose.get(), locator).transform(BlockbenchVector.ZERO);
+                        ? Vector3.ZERO
+                        : context.nodeMatrix(pose.get(), locator).transform(Vector3.ZERO);
         float volume = point.has("volume") ? point.get("volume").getAsFloat() : 1;
         float pitch = point.has("pitch") ? point.get("pitch").getAsFloat() : 1;
         String file = point.has("file") ? point.get("file").getAsString() : "";
@@ -146,7 +147,7 @@ public final class ClientAnimationEffects implements AutoCloseable {
                 selected.pitch());
     }
 
-    private void play(String sound, BlockbenchVector position, float volume, float pitch) {
+    private void play(String sound, Vector3 position, float volume, float pitch) {
         ResourceSoundInstance instance =
                 ResourceSoundPlayer.playInstance(
                         new ResourceLocation(sound.substring("ric.resource:".length())),

@@ -4,7 +4,6 @@ import huix.glacier.util.Identifier;
 import moddedmite.rustedironcore.api.model.JsonModelRenderType;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchTextureResolver;
 import moddedmite.rustedironcore.api.model.equipment.EquipmentModelDraw;
-import moddedmite.rustedironcore.api.model.equipment.EquipmentGlint;
 import moddedmite.rustedironcore.api.model.equipment.EquipmentRenderContext;
 import moddedmite.rustedironcore.api.model.equipment.EquipmentRenderExtension;
 
@@ -28,12 +27,6 @@ public final class EquipmentRenderExtensions {
     public static void render(EquipmentRenderContext context, BlockbenchTextureResolver textures,
                               JsonModelRenderType material, int light, int color, EquipmentModelDraw draw) {
         render(0, context, textures, material, light, color, draw);
-    }
-
-    public static EquipmentGlint glint(EquipmentRenderContext context, EquipmentGlint glint) {
-        for (EquipmentRenderExtension extension : extensions)
-            glint = Objects.requireNonNull(extension.glint(context, glint), "Equipment glint selection");
-        return glint;
     }
 
     private static void render(int index, EquipmentRenderContext context, BlockbenchTextureResolver textures,

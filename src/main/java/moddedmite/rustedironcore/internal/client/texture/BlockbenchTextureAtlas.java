@@ -1,10 +1,11 @@
 package moddedmite.rustedironcore.internal.client.texture;
 
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchImage;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchTexture;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchTextureResolver;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchUvTransform;
-import moddedmite.rustedironcore.api.model.blockbench.BlockbenchVector;
 
 import net.minecraft.Stitcher;
 import net.minecraft.TextureAtlasSprite;
@@ -94,9 +95,9 @@ public final class BlockbenchTextureAtlas implements BlockbenchTextureResolver, 
     }
 
     @Override
-    public BlockbenchVector mapUv(BlockbenchTexture texture, BlockbenchVector uv) {
+    public Vector3 mapUv(BlockbenchTexture texture, Vector3 uv) {
         BlockbenchUvTransform transform = uvTransform(texture);
-        return new BlockbenchVector(transform.u(uv.x()), transform.v(uv.y()), uv.z());
+        return new Vector3(transform.u(uv.x()), transform.v(uv.y()), uv.z());
     }
 
     @Override

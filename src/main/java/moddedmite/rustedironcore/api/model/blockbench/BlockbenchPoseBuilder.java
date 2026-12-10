@@ -1,5 +1,9 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.api.math.Matrix4;
+import moddedmite.rustedironcore.api.math.Quaternion;
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -8,8 +12,8 @@ final class BlockbenchPoseBuilder {
 
     final BlockbenchModel model;
     private final Map<String, BlockbenchTransform> transforms = new HashMap<>();
-    private final Map<String, BlockbenchMatrix> matrices = new HashMap<>();
-    private final Map<String, BlockbenchMatrix> localMatrices = new HashMap<>();
+    private final Map<String, Matrix4> matrices = new HashMap<>();
+    private final Map<String, Matrix4> localMatrices = new HashMap<>();
 
     BlockbenchPoseBuilder(BlockbenchModel model) {
         this.model = model;
@@ -37,52 +41,52 @@ final class BlockbenchPoseBuilder {
         for (String child : this.model.children(id)) invalidate(child);
     }
 
-    void setRotation(BlockbenchNode node, BlockbenchQuaternion rotation) {
+    void setRotation(BlockbenchNode node, Quaternion rotation) {
         BlockbenchTransform old = transform(node.id());
         set(node.id(), new BlockbenchTransform(old.position(), rotation, old.scale(), false));
     }
 
-    BlockbenchMatrix parentMatrix(BlockbenchNode node) {
-        if (node.parent() == null) return BlockbenchMatrix.IDENTITY;
+    Matrix4 parentMatrix(BlockbenchNode node) {
+        if (node.parent() == null) return Matrix4.IDENTITY;
         BlockbenchNode parent = model.nodes().get(node.parent());
         return node.type().equals("armature_bone") || node.type().equals("armature")
                 ? objectMatrix(parent)
                 : matrix(node.parent());
     }
 
-    BlockbenchMatrix objectMatrix(BlockbenchNode node) {
+    Matrix4 objectMatrix(BlockbenchNode node) {
         return matrix(node.id())
                 .multiply(
-                        BlockbenchMatrix.transform(
-                                BlockbenchVector.ZERO,
+                        Matrix4.transform(
+                                Vector3.ZERO,
                                 node.origin(),
-                                BlockbenchQuaternion.IDENTITY,
-                                BlockbenchVector.ONE));
+                                Quaternion.IDENTITY,
+                                Vector3.ONE));
     }
 
-    BlockbenchMatrix matrix(String id) {
-        BlockbenchMatrix matrix = matrices.get(id);
+    Matrix4 matrix(String id) {
+        Matrix4 matrix = matrices.get(id);
         if (matrix != null) return matrix;
         BlockbenchNode node = model.nodes().get(id);
         BlockbenchTransform t = transforms.get(id);
-        BlockbenchMatrix parent = parentMatrix(node);
-        BlockbenchQuaternion rotation =
+        Matrix4 parent = parentMatrix(node);
+        Quaternion rotation =
                 node.isInteraction()
-                        ? BlockbenchQuaternion.fromEuler(parent.rotation().toEuler().multiply(-1))
+                        ? Quaternion.fromEuler(parent.rotation().toEuler().multiply(-1))
                         : t.rotation();
-        BlockbenchMatrix local = BlockbenchMatrix.transform(
+        Matrix4 local = Matrix4.transform(
                 node.origin(), t.position(), rotation, t.scale());
         matrix = parent.multiply(local);
         if (node.parent() != null && (node.type().equals("armature") || node.type().equals("armature_bone")))
-            local = BlockbenchMatrix.transform(BlockbenchVector.ZERO,
+            local = Matrix4.transform(Vector3.ZERO,
                     this.model.nodes().get(node.parent()).origin(),
-                    BlockbenchQuaternion.IDENTITY, BlockbenchVector.ONE).multiply(local);
+                    Quaternion.IDENTITY, Vector3.ONE).multiply(local);
         this.localMatrices.put(id, local);
         matrices.put(id, matrix);
         return matrix;
     }
 
-    BlockbenchVector position(BlockbenchNode node) {
+    Vector3 position(BlockbenchNode node) {
         return matrix(node.id()).transform(node.origin());
     }
 

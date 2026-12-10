@@ -1,6 +1,5 @@
 package moddedmite.rustedironcore.internal.client.render;
 
-import moddedmite.rustedironcore.api.model.equipment.EquipmentGlint;
 import net.minecraft.Minecraft;
 import net.minecraft.ResourceLocation;
 
@@ -27,11 +26,6 @@ public final class GlintPipeline {
     }
 
     public static void render(boolean entity, Runnable geometry) {
-        render(entity, entity ? EquipmentGlint.ARMOR : EquipmentGlint.ITEM, geometry);
-    }
-
-    public static void render(boolean entity, EquipmentGlint glint, Runnable geometry) {
-        if (glint.strength() == 0 || (glint.color() >>> 24) == 0) return;
         Minecraft client = Minecraft.getMinecraft();
         int active = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         GL13.glActiveTexture(GL13.GL_TEXTURE2);
@@ -40,15 +34,17 @@ public final class GlintPipeline {
             client.getTextureManager()
                     .bindTexture(
                             new ResourceLocation(
-                                    glint.texture().getNamespace(), glint.texture().getPath()));
+                                    "rusted_iron_core",
+                                    "textures/misc/enchanted_glint_"
+                                            + (entity ? "entity" : "item")
+                                            + ".png"));
             int texture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
             GL13.glActiveTexture(active);
             render(
                     texture,
                     entity ? 0.16F : 8,
                     0.5,
-                    glint.strength(),
-                    glint.color(),
+                    0.75F,
                     Minecraft.getSystemTime(),
                     TransparencyPipeline::readShader,
                     geometry);
@@ -67,18 +63,6 @@ public final class GlintPipeline {
             long millis,
             Function<String, String> shaders,
             Runnable geometry) {
-        render(texture, scale, speed, strength, 0xFFFFFFFF, millis, shaders, geometry);
-    }
-
-    static void render(
-            int texture,
-            float scale,
-            double speed,
-            float strength,
-            int color,
-            long millis,
-            Function<String, String> shaders,
-            Runnable geometry) {
         if (rendering || OutlinePipeline.isCapturing()) return;
         if (!GLContext.getCapabilities().OpenGL32)
             throw new IllegalStateException("Modern glint rendering requires OpenGL 3.2");
@@ -89,10 +73,8 @@ public final class GlintPipeline {
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
             GL20.glUniform1i(GL20.glGetUniformLocation(program, "Sampler0"), 2);
             GL13.glActiveTexture(GL13.GL_TEXTURE0);
-            float alpha = (color >>> 24) / 255.0F;
-            GL20.glUniform4f(GL20.glGetUniformLocation(program, "ColorModulator"),
-                    (color >> 16 & 255) / 255.0F, (color >> 8 & 255) / 255.0F, (color & 255) / 255.0F, alpha);
-            GL20.glUniform1f(GL20.glGetUniformLocation(program, "GlintAlpha"), strength * alpha);
+            GL20.glUniform4f(GL20.glGetUniformLocation(program, "ColorModulator"), 1, 1, 1, 1);
+            GL20.glUniform1f(GL20.glGetUniformLocation(program, "GlintAlpha"), strength);
             boolean fog = GL11.glIsEnabled(GL11.GL_FOG);
             GL20.glUniform1f(
                     GL20.glGetUniformLocation(program, "FogStart"),

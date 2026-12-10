@@ -1,5 +1,7 @@
 package moddedmite.rustedironcore.internal.client.render;
 
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchAppearance;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchGeometryContext;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchModel;
@@ -7,7 +9,6 @@ import moddedmite.rustedironcore.api.model.blockbench.BlockbenchNode;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchPose;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchTexture;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchTextureResolver;
-import moddedmite.rustedironcore.api.model.blockbench.BlockbenchVector;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchUvTransform;
 import moddedmite.rustedironcore.internal.client.texture.TextureSamplingState;
 
@@ -147,7 +148,7 @@ public final class BlockbenchRenderBatch implements AutoCloseable {
         this.tessellator.hasNormals = true;
         for (int i = 0; i < vertices.normals.length; i++) {
             this.tessellator.normal = vertices.normals[i];
-            BlockbenchVector uv = textures.mapUv(texture, vertices.uv[i]);
+            Vector3 uv = textures.mapUv(texture, vertices.uv[i]);
             this.tessellator.addVertexWithUV(
                     vertices.positions[i * 3] + x, vertices.positions[i * 3 + 1] + y,
                     vertices.positions[i * 3 + 2] + z, uv.x(), uv.y());

@@ -1,5 +1,8 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.api.math.Quaternion;
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -94,14 +97,14 @@ public final class BlockbenchInverseKinematics {
         List<BlockbenchNode> chain = chain(pose.model, controller);
         if (chain.isEmpty()) return;
         BlockbenchNode target = chain.get(chain.size() - 1);
-        BlockbenchVector destination = pose.position(controller);
+        Vector3 destination = pose.position(controller);
         boolean lock =
                 controller.source().has("lock_ik_target_rotation")
                         && controller.source().get("lock_ik_target_rotation").getAsBoolean()
                         && (target.type().equals("group") || target.type().equals("armature_bone"));
-        BlockbenchQuaternion targetRotation = pose.matrix(target.id()).rotation();
+        Quaternion targetRotation = pose.matrix(target.id()).rotation();
         for (BlockbenchNode bone : chain)
-            pose.setRotation(bone, BlockbenchQuaternion.fromEuler(bone.rotation()));
+            pose.setRotation(bone, Quaternion.fromEuler(bone.rotation()));
         List<BlockbenchNode> bones = new ArrayList<>();
         for (int i = 0; i < chain.size(); i++) {
             if (i == chain.size() - 1
@@ -111,7 +114,7 @@ public final class BlockbenchInverseKinematics {
                     > 1E-4) bones.add(chain.get(i));
         }
         if (bones.size() < 2) return;
-        List<BlockbenchVector> positions = new ArrayList<>(), references = new ArrayList<>();
+        List<Vector3> positions = new ArrayList<>(), references = new ArrayList<>();
         for (int i = 0; i < bones.size(); i++) {
             BlockbenchNode bone = bones.get(i);
             positions.add(pose.position(bone));
@@ -131,17 +134,17 @@ public final class BlockbenchInverseKinematics {
                 destination,
                 pole == null
                         ? null
-                        : pose.position(pole).add(new BlockbenchVector(0.0017, 0, 0.0017)));
+                        : pose.position(pole).add(new Vector3(0.0017, 0, 0.0017)));
         for (int i = 0; i < bones.size() - 1; i++) {
             BlockbenchNode bone = bones.get(i);
-            BlockbenchVector end =
+            Vector3 end =
                     pose.parentMatrix(bone)
                             .inverseTransform(positions.get(i + 1))
                             .subtract(bone.origin().add(pose.transform(bone.id()).position()))
                             .normalize();
             pose.setRotation(
                     bone,
-                    BlockbenchQuaternion.fromUnitVectors(references.get(i), end)
+                    Quaternion.fromUnitVectors(references.get(i), end)
                             .multiply(pose.transform(bone.id()).rotation()));
         }
         if (lock)
@@ -154,10 +157,10 @@ public final class BlockbenchInverseKinematics {
      * Mutates the joint list, preserving segment lengths and upstream tolerance/iteration limits.
      */
     public static void fabrik(
-            List<BlockbenchVector> bones, BlockbenchVector target, BlockbenchVector pole) {
+            List<Vector3> bones, Vector3 target, Vector3 pole) {
         int n = bones.size();
         if (n < 2) return;
-        BlockbenchVector base = bones.get(0);
+        Vector3 base = bones.get(0);
         double[] lengths = new double[n - 1];
         double total = 0;
         for (int i = 0; i < n - 1; i++)
@@ -183,41 +186,41 @@ public final class BlockbenchInverseKinematics {
             }
         }
         if (pole == null || n <= 2 || distance >= total) return;
-        BlockbenchVector axis = bones.get(n - 1).subtract(base).normalize();
+        Vector3 axis = bones.get(n - 1).subtract(base).normalize();
         if (axis.dot(axis) < 1E-6) return;
-        BlockbenchVector current =
+        Vector3 current =
                 perpendicular(bones.get((n - 1) / 2).subtract(base), axis).normalize();
-        BlockbenchVector wanted = perpendicular(pole.subtract(base), axis).normalize();
+        Vector3 wanted = perpendicular(pole.subtract(base), axis).normalize();
         if (current.dot(current) > 1E-4 && wanted.dot(wanted) > 1E-4) {
-            BlockbenchQuaternion rotation = BlockbenchQuaternion.fromUnitVectors(current, wanted);
+            Quaternion rotation = Quaternion.fromUnitVectors(current, wanted);
             for (int i = 1; i < n - 1; i++)
                 bones.set(i, base.add(rotation.transform(bones.get(i).subtract(base))));
         }
     }
 
-    private static BlockbenchVector interpolateLength(
-            BlockbenchVector a, BlockbenchVector b, double length) {
+    private static Vector3 interpolateLength(
+            Vector3 a, Vector3 b, double length) {
         double distance = a.subtract(b).length();
         return a.lerp(b, length / (distance == 0 ? 0.0001 : distance));
     }
 
-    private static BlockbenchVector perpendicular(BlockbenchVector vector, BlockbenchVector axis) {
+    private static Vector3 perpendicular(Vector3 vector, Vector3 axis) {
         return vector.subtract(axis.multiply(vector.dot(axis)));
     }
 
     private static void preBend(
-            List<BlockbenchVector> bones,
-            BlockbenchVector target,
-            BlockbenchVector pole,
+            List<Vector3> bones,
+            Vector3 target,
+            Vector3 pole,
             double[] lengths,
             double total) {
-        BlockbenchVector root = bones.get(0), axis = target.subtract(root).normalize();
+        Vector3 root = bones.get(0), axis = target.subtract(root).normalize();
         if (axis.dot(axis) < 0.5) return;
         double max = 0;
         for (int i = 1; i < bones.size() - 1; i++)
             max = Math.max(max, perpendicular(bones.get(i).subtract(root), axis).length());
         if (max > total * 0.05) return;
-        BlockbenchVector bend = perpendicular(pole.subtract(root), axis);
+        Vector3 bend = perpendicular(pole.subtract(root), axis);
         if (bend.dot(bend) < 1E-8) return;
         bend = bend.normalize();
         for (int i = 1; i < bones.size() - 1; i++)

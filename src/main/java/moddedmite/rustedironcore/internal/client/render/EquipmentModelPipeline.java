@@ -22,7 +22,6 @@ import moddedmite.rustedironcore.api.model.equipment.EquipmentStackProvider;
 import moddedmite.rustedironcore.api.model.equipment.HumanoidPart;
 import moddedmite.rustedironcore.api.model.equipment.HumanoidPose;
 import moddedmite.rustedironcore.api.model.equipment.EquipmentModelDraw;
-import moddedmite.rustedironcore.api.model.equipment.EquipmentGlint;
 import moddedmite.rustedironcore.mixin.accessor.OpenGlHelperAccessor;
 
 import net.minecraft.EntityLivingBase;
@@ -150,9 +149,7 @@ public final class EquipmentModelPipeline {
                 if (definition.hasFoil(context))
                     foil.putIfAbsent(new FoilGeometry(loaded.model, sampled, definition.bindings()), geometry);
             }
-            if (!foil.isEmpty()) GlintPipeline.render(true,
-                    EquipmentRenderExtensions.glint(context, EquipmentGlint.ARMOR),
-                    () -> foil.values().forEach(Runnable::run));
+            if (!foil.isEmpty()) GlintPipeline.render(true, () -> foil.values().forEach(Runnable::run));
         } finally {
             GL11.glPopMatrix();
             GL11.glPopAttrib();
@@ -176,8 +173,7 @@ public final class EquipmentModelPipeline {
                 BlockbenchAppearance appearance = definition.appearance(loaded.model, context);
                 Runnable geometry = () -> draw(definition, loaded, pose, appearance, context);
                 geometry.run();
-                if (definition.hasFoil(context)) GlintPipeline.render(false,
-                        EquipmentRenderExtensions.glint(context, EquipmentGlint.ITEM), geometry);
+                if (definition.hasFoil(context)) GlintPipeline.render(false, geometry);
             }
         };
     }

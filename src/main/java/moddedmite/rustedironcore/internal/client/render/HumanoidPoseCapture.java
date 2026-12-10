@@ -1,6 +1,7 @@
 package moddedmite.rustedironcore.internal.client.render;
 
-import moddedmite.rustedironcore.api.model.blockbench.BlockbenchMatrix;
+import moddedmite.rustedironcore.api.math.Matrix4;
+
 import moddedmite.rustedironcore.api.model.equipment.HumanoidPart;
 import moddedmite.rustedironcore.api.model.equipment.HumanoidPose;
 
@@ -20,14 +21,14 @@ public final class HumanoidPoseCapture implements AutoCloseable {
     private static HumanoidPoseCapture current;
     private final HumanoidPoseCapture previous;
     private final ModelBiped model;
-    private final BlockbenchMatrix inverseRoot;
+    private final Matrix4 inverseRoot;
     private final DoubleBuffer buffer = BufferUtils.createDoubleBuffer(16);
-    private final Map<HumanoidPart, BlockbenchMatrix> parts = new EnumMap<>(HumanoidPart.class);
+    private final Map<HumanoidPart, Matrix4> parts = new EnumMap<>(HumanoidPart.class);
 
     public HumanoidPoseCapture(ModelBiped model) {
         this.model = model;
         this.previous = current;
-        BlockbenchMatrix inverse;
+        Matrix4 inverse;
         try {
             inverse = matrix().inverse();
         } catch (IllegalStateException singularRoot) {
@@ -52,23 +53,23 @@ public final class HumanoidPoseCapture implements AutoCloseable {
             values[12] *= 16;
             values[13] *= 16;
             values[14] *= 16;
-            capture.parts.put(part, BlockbenchMatrix.of(values));
+            capture.parts.put(part, Matrix4.of(values));
         }
     }
 
     public HumanoidPose pose() {
-        Map<HumanoidPart, BlockbenchMatrix> complete = new EnumMap<>(HumanoidPart.class);
+        Map<HumanoidPart, Matrix4> complete = new EnumMap<>(HumanoidPart.class);
         complete.putAll(HumanoidPose.fromModel(this.model).parts());
         complete.putAll(this.parts);
         return new HumanoidPose(complete);
     }
 
-    private BlockbenchMatrix matrix() {
+    private Matrix4 matrix() {
         this.buffer.clear();
         GL11.glGetDouble(GL11.GL_MODELVIEW_MATRIX, this.buffer);
         double[] values = new double[16];
         this.buffer.get(values);
-        return BlockbenchMatrix.of(values);
+        return Matrix4.of(values);
     }
 
     @Override

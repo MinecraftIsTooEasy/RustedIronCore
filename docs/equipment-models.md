@@ -30,6 +30,8 @@ RIC 不检测上述模组，不反射调用它们的接口，也不向它们的�
 
 `HumanoidPose` 是不持有实体的不可变快照，七个矩阵以原生模型像素为单位，X 向右、Y 向下，包含全部父级与幼年变换。手动宿主可使用 `BlockbenchHumanoidModel.pose(animation, finalPose, slot)` 接入，不能再次追加相同的父级或动画变换。
 
+`HumanoidPose.fromModel(model)` 读取当前原生字段，`HumanoidPose.partMatrix(model, part)` 可单独读取一个关节，返回 `api.math.Matrix4`；两者不加载模型文件、不调用 GL。快照的 `parts()` 是 `Map<HumanoidPart, Matrix4>`。矩阵、向量与四元数统一使用 [通用数学类型](math.md)，原生姿态计算位于通用姿态层；Blockbench 适配器消费该结果并负责自身坐标转换。绘制时临时应用的外部矩阵应使用上文的实时采集接口。
+
 外观适配器在客户端初始化中用 `EquipmentModels.registerRenderExtension(id, extension)` 注册一次，重复 ID 报错。它只装饰同一次姿态采样的绘制：修改纹理、材质、亮度或颜色后调用 `next.draw`；附加覆盖层可再次调用，纹理选择器的 `isVisible(texture)` 控制当前层包含哪些面。扩展按注册顺序嵌套，所改 GL/第三方上下文必须在异常时也恢复，不能保存实体、推进动画或修改装备槽。以下是一个仅处理材质和颜色的完整接口示例；第三方类留在对应模组中：
 
 ```java
@@ -131,46 +133,6 @@ public final class DyedArmorModels {
 ```
 
 列表为空表示当前状态不绘制该装备，选择器必须返回非空列表对象且不能修改游戏状态。模型可以按 NBT/元数据切换，换装后下一次绘制立即读取新堆叠。附魔使用原生 `ItemStack.hasEffect()`；全部基础层完成后，对 `hasFoil(context)` 返回 true 的几何执行 entity glint。相同模型、采样姿态与骨骼绑定会合并闪光提交，避免基础层和覆盖层让同一几何重复累加；自定义局部覆盖层可返回 false，让主体几何负责闪光。
-
-### 自定义附魔闪光
-
-外观扩展可覆盖 `EquipmentRenderExtension.glint(context, glint)`，选择 `EquipmentGlint(texture, color, strength)`：纹理是包含扩展名的完整资源路径，颜色为 ARGB，强度必须有限且位于 `[0, 1]`。颜色的 alpha 进一步缩放强度；强度为零时不提交闪光。默认 `ARMOR` / `ITEM` 保留 Java 的对应纹理和 0.75 强度。纹理与颜色相乘，替换色相时应使用中性灰度纹理，直接给紫色纹理乘黄色不能得到金色。
-
-此方法只在模型启用闪光且存在可绘制几何时调用，每个装备堆叠一次，按注册顺序接收前一个扩展的结果；必须返回非 null，不修改 GL 或游戏状态。它不会让未附魔的模型自动发光，也不会重算动画。基础 `render` 扩展不会在闪光阶段再次执行，纹理/发光适配器可保留默认实现。深度、滚动和混合规则继续由 RIC 管理，资源重载后重新绑定当前纹理。
-
-以下是完整的客户端初始化示例；所属模组可在 `glint` 中查询自己的配置、附魔或同步状态。`slot() != null` 限定为穿戴护甲，挂件和手持/GUI 等物品视图保留之前的选择。
-
-```java
-import huix.glacier.util.Identifier;
-import moddedmite.rustedironcore.api.model.JsonModelRenderType;
-import moddedmite.rustedironcore.api.model.blockbench.BlockbenchTextureResolver;
-import moddedmite.rustedironcore.api.model.equipment.EquipmentGlint;
-import moddedmite.rustedironcore.api.model.equipment.EquipmentModelDraw;
-import moddedmite.rustedironcore.api.model.equipment.EquipmentModels;
-import moddedmite.rustedironcore.api.model.equipment.EquipmentRenderContext;
-import moddedmite.rustedironcore.api.model.equipment.EquipmentRenderExtension;
-
-public final class ArmorGlintSetup implements EquipmentRenderExtension {
-
-    private static final EquipmentGlint GOLD = new EquipmentGlint(
-            new Identifier("minecraft:textures/misc/enchanted_item_glint.png"), 0xFFFFD600, 0.5F);
-
-    public static void register() {
-        EquipmentModels.registerRenderExtension(new Identifier("example:armor_glint"), new ArmorGlintSetup());
-    }
-
-    @Override
-    public void render(EquipmentRenderContext context, BlockbenchTextureResolver textures,
-                       JsonModelRenderType material, int light, int color, EquipmentModelDraw next) {
-        next.draw(textures, material, light, color);
-    }
-
-    @Override
-    public EquipmentGlint glint(EquipmentRenderContext context, EquipmentGlint glint) {
-        return context.slot() != null ? GOLD : glint;
-    }
-}
-```
 
 MITE 没有 Java 1.21.1 的护甲纹饰组件/锻造玩法。本接口提供纹理和几何叠层入口，纹饰的实际物品状态由所属模组提供，不伪造高版本组件或把缺失的游戏系统声称为已移植。
 

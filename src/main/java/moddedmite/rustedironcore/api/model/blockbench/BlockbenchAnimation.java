@@ -1,5 +1,8 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.api.math.Quaternion;
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
@@ -238,7 +241,7 @@ public final class BlockbenchAnimation {
                 evaluator,
                 1,
                 node.restTransform(),
-                BlockbenchQuaternion.IDENTITY);
+                Quaternion.IDENTITY);
     }
 
     BlockbenchTransform apply(
@@ -247,15 +250,15 @@ public final class BlockbenchAnimation {
             BlockbenchExpressionEvaluator evaluator,
             double layerWeight,
             BlockbenchTransform previous,
-            BlockbenchQuaternion parentRotation) {
+            Quaternion parentRotation) {
         JsonObject track =
                 time < 0 || excludedNodes.contains(node.id()) ? null : tracks.get(node.id());
         if (track == null) return previous;
         if (node.isInteraction()) {
-            BlockbenchVector position =
+            Vector3 position =
                     keys(track, "position").isEmpty()
                             ? previous.position()
-                            : sample(track, "position", time, evaluator, BlockbenchVector.ZERO)
+                            : sample(track, "position", time, evaluator, Vector3.ZERO)
                             .multiply(layerWeight);
             // InteractionAnimator exposes position/functions only; dimensions are static source
             // data.
@@ -270,39 +273,39 @@ public final class BlockbenchAnimation {
         double multiplier =
                 layerWeight
                         * (weight.isEmpty() ? 1 : Math.max(0, evaluator.evaluate(weight, time)));
-        BlockbenchVector position = display ? BlockbenchVector.ZERO : previous.position(),
+        Vector3 position = display ? Vector3.ZERO : previous.position(),
                 scale = previous.scale();
-        BlockbenchQuaternion q =
-                display ? BlockbenchQuaternion.fromEuler(node.rotation()) : previous.rotation();
+        Quaternion q =
+                display ? Quaternion.fromEuler(node.rotation()) : previous.rotation();
         if (track != null) {
             if (!keys(track, "position").isEmpty()) {
-                if (reset || display) position = BlockbenchVector.ZERO;
+                if (reset || display) position = Vector3.ZERO;
                 position =
                         position.add(
-                                sample(track, "position", time, evaluator, BlockbenchVector.ZERO)
+                                sample(track, "position", time, evaluator, Vector3.ZERO)
                                         .multiply(multiplier));
             }
             if (!keys(track, "rotation").isEmpty()) {
-                BlockbenchVector rotation = reset || display ? node.rotation() : q.toEuler();
-                BlockbenchVector sampled =
-                        sample(track, "rotation", time, evaluator, BlockbenchVector.ZERO);
+                Vector3 rotation = reset || display ? node.rotation() : q.toEuler();
+                Vector3 sampled =
+                        sample(track, "rotation", time, evaluator, Vector3.ZERO);
                 if (track.has("quaternion_interpolation")
                         && track.get("quaternion_interpolation").getAsBoolean())
                     sampled =
                             sampleQuaternion(track, node, time, evaluator, 1)
                                     .toEuler()
                                     .subtract(node.rotation());
-                q = BlockbenchQuaternion.fromEuler(rotation.add(sampled.multiply(multiplier)));
+                q = Quaternion.fromEuler(rotation.add(sampled.multiply(multiplier)));
             }
             if (!keys(track, "scale").isEmpty()) {
                 if (reset || display) scale = node.restScale();
                 // VanillaItemDisplayAnimator replaces fix_scale; block/text displays multiply it.
-                if (node.type().endsWith(":vanilla_item_display")) scale = BlockbenchVector.ONE;
-                BlockbenchVector sampled =
-                        sample(track, "scale", time, evaluator, BlockbenchVector.ONE);
+                if (node.type().endsWith(":vanilla_item_display")) scale = Vector3.ONE;
+                Vector3 sampled =
+                        sample(track, "scale", time, evaluator, Vector3.ONE);
                 scale =
                         scale.multiply(
-                                new BlockbenchVector(
+                                new Vector3(
                                         nonzero(1 + (sampled.x() - 1) * multiplier),
                                         nonzero(1 + (sampled.y() - 1) * multiplier),
                                         nonzero(1 + (sampled.z() - 1) * multiplier)));
@@ -321,14 +324,14 @@ public final class BlockbenchAnimation {
         return timeUpdate.isEmpty() ? elapsed : evaluator.evaluate(timeUpdate, elapsed);
     }
 
-    private BlockbenchQuaternion sampleQuaternion(
+    private Quaternion sampleQuaternion(
             JsonObject track,
             BlockbenchNode node,
             double time,
             BlockbenchExpressionEvaluator evaluator,
             double weight) {
         List<JsonObject> keys = keys(track, "rotation");
-        if (keys.isEmpty()) return BlockbenchQuaternion.fromEuler(node.rotation());
+        if (keys.isEmpty()) return Quaternion.fromEuler(node.rotation());
         int next = next(keys, time);
         JsonObject a = keys.get(Math.max(0, next - 1)),
                 b = keys.get(Math.min(keys.size() - 1, next));
@@ -344,31 +347,31 @@ public final class BlockbenchAnimation {
                         (time - a.get("time").getAsDouble())
                         / (b.get("time").getAsDouble()
                            - a.get("time").getAsDouble()));
-        BlockbenchQuaternion rest = BlockbenchQuaternion.fromEuler(node.rotation());
-        BlockbenchQuaternion qa =
+        Quaternion rest = Quaternion.fromEuler(node.rotation());
+        Quaternion qa =
                 rest.multiply(
-                        BlockbenchQuaternion.fromEuler(
+                        Quaternion.fromEuler(
                                 value(
                                         a,
                                         !exactAfter && !exactBefore && !beforeFirst,
                                         "rotation",
                                         time,
                                         evaluator)));
-        BlockbenchQuaternion qb =
+        Quaternion qb =
                 rest.multiply(
-                        BlockbenchQuaternion.fromEuler(
+                        Quaternion.fromEuler(
                                 value(b, false, "rotation", time, evaluator)));
-        BlockbenchVector euler = qa.slerp(qb, t).toEuler();
-        return BlockbenchQuaternion.fromEuler(
+        Vector3 euler = qa.slerp(qb, t).toEuler();
+        return Quaternion.fromEuler(
                 node.rotation().add(euler.add(node.rotation().multiply(-1)).multiply(weight)));
     }
 
-    private BlockbenchVector sample(
+    private Vector3 sample(
             JsonObject track,
             String channel,
             double time,
             BlockbenchExpressionEvaluator evaluator,
-            BlockbenchVector fallback) {
+            Vector3 fallback) {
         List<JsonObject> keys = keys(track, channel);
         if (keys.isEmpty()) return fallback;
         int next = next(keys, time);
@@ -427,7 +430,7 @@ public final class BlockbenchAnimation {
                 result[axis] = bezier(before, after, axis, channel, t, time, evaluator);
             }
         }
-        return new BlockbenchVector(result[0], result[1], result[2]);
+        return new Vector3(result[0], result[1], result[2]);
     }
 
     private double bezier(
@@ -485,7 +488,7 @@ public final class BlockbenchAnimation {
         return field.endsWith("_value") && legacyAxes && inverted(channel, axis) ? -value : value;
     }
 
-    private BlockbenchVector value(
+    private Vector3 value(
             JsonObject key,
             boolean post,
             String channel,
@@ -503,7 +506,7 @@ public final class BlockbenchAnimation {
                             time);
             if (legacyAxes && inverted(channel, axis)) result[axis] = -result[axis];
         }
-        return new BlockbenchVector(result[0], result[1], result[2]);
+        return new Vector3(result[0], result[1], result[2]);
     }
 
     private static boolean inverted(String channel, int axis) {

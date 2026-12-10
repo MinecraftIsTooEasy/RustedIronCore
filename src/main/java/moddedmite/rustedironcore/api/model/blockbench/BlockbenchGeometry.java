@@ -1,5 +1,8 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.api.math.Matrix4;
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
@@ -72,10 +75,10 @@ public final class BlockbenchGeometry {
                         .multiply(model.bindPose().matrix(node.id()).inverse())
                         .values();
         for (int i = 12; i < 15; i++) values[i] /= 16;
-        BlockbenchMatrix transform = BlockbenchMatrix.of(values);
+        Matrix4 transform = Matrix4.of(values);
         List<BlockbenchPrimitive> result = new ArrayList<>();
         for (BlockbenchPrimitive primitive : baked) {
-            List<BlockbenchVector> vertices =
+            List<Vector3> vertices =
                     primitive.vertices().stream().map(transform::transform).toList();
             if (primitive instanceof BlockbenchQuad quad)
                 result.add(
@@ -115,19 +118,19 @@ public final class BlockbenchGeometry {
                 for (var value : node.source().getAsJsonArray("function"))
                     functions.add(value.getAsString());
             if (function != null && !functions.contains(function)) continue;
-            BlockbenchVector
+            Vector3
                     from =
                     BlockbenchModelLoader.vector(
-                                    node.source(), "from", BlockbenchVector.ZERO)
+                                    node.source(), "from", Vector3.ZERO)
                             .multiply(1.0 / 16),
                     to =
-                            BlockbenchModelLoader.vector(node.source(), "to", BlockbenchVector.ZERO)
+                            BlockbenchModelLoader.vector(node.source(), "to", Vector3.ZERO)
                                     .multiply(1.0 / 16);
             double[] matrix = pose.matrix(node.id()).values();
             for (int i = 12; i < 15; i++) matrix[i] /= 16;
             boxes.add(
                     new BlockbenchBoundingBox(
-                            node.id(), from, to, functions, BlockbenchMatrix.of(matrix)));
+                            node.id(), from, to, functions, Matrix4.of(matrix)));
         }
         return List.copyOf(boxes);
     }
@@ -137,13 +140,13 @@ public final class BlockbenchGeometry {
         // CubePreviewController keeps its geometry/UV buffers separate from Object3D transforms.
         List<? extends BlockbenchPrimitive> local = model.cachedGeometry(
                 node.id(), node.source(), () -> bakeCubeGeometry(model, node));
-        BlockbenchMatrix matrix = pose.matrix(node.id());
+        Matrix4 matrix = pose.matrix(node.id());
         List<BlockbenchQuad> result = new ArrayList<>(local.size());
         for (BlockbenchPrimitive primitive : local) {
             BlockbenchQuad quad = (BlockbenchQuad) primitive;
-            List<BlockbenchVector> vertices = quad.vertices().stream()
+            List<Vector3> vertices = quad.vertices().stream()
                     .map(point -> matrix.transform(point).multiply(1.0 / 16)).toList();
-            BlockbenchVector normal = vertices.get(1).subtract(vertices.get(0))
+            Vector3 normal = vertices.get(1).subtract(vertices.get(0))
                     .cross(vertices.get(2).subtract(vertices.get(0)));
             if (normal.length() == 0) continue;
             result.add(new BlockbenchQuad(
@@ -155,13 +158,13 @@ public final class BlockbenchGeometry {
 
     private static List<BlockbenchQuad> bakeCubeGeometry(BlockbenchModel model, BlockbenchNode node) {
         JsonObject cube = node.source();
-        BlockbenchVector from = BlockbenchModelLoader.vector(cube, "from", BlockbenchVector.ZERO),
-                to = BlockbenchModelLoader.vector(cube, "to", BlockbenchVector.ZERO);
+        Vector3 from = BlockbenchModelLoader.vector(cube, "from", Vector3.ZERO),
+                to = BlockbenchModelLoader.vector(cube, "to", Vector3.ZERO);
         double inflate = cube.has("inflate") ? cube.get("inflate").getAsDouble() : 0;
-        BlockbenchVector half = to.add(from.multiply(-1)).multiply(0.5), center = from.add(half);
-        BlockbenchVector stretch =
-                BlockbenchModelLoader.vector(cube, "stretch", BlockbenchVector.ONE);
-        BlockbenchVector size = half.add(BlockbenchVector.ONE.multiply(inflate)).multiply(stretch);
+        Vector3 half = to.add(from.multiply(-1)).multiply(0.5), center = from.add(half);
+        Vector3 stretch =
+                BlockbenchModelLoader.vector(cube, "stretch", Vector3.ONE);
+        Vector3 size = half.add(Vector3.ONE.multiply(inflate)).multiply(stretch);
         from = center.add(size.multiply(-1));
         to = center.add(size);
         boolean shade = !cube.has("shade") || cube.get("shade").getAsBoolean();
@@ -182,12 +185,12 @@ public final class BlockbenchGeometry {
             if (uv == null || uv.size() != 4)
                 throw new IllegalArgumentException(
                         "Missing cube face UV: " + node.id() + "/" + name);
-            List<BlockbenchVector> vertices =
+            List<Vector3> vertices =
                     vertices(from, to, direction);
-            BlockbenchVector a = vertices.get(1).add(vertices.get(0).multiply(-1)),
+            Vector3 a = vertices.get(1).add(vertices.get(0).multiply(-1)),
                     b = vertices.get(2).add(vertices.get(0).multiply(-1));
-            BlockbenchVector normal =
-                    new BlockbenchVector(
+            Vector3 normal =
+                    new Vector3(
                             a.y() * b.z() - a.z() * b.y(),
                             a.z() * b.x() - a.x() * b.z(),
                             a.x() * b.y() - a.y() * b.x());
@@ -202,13 +205,13 @@ public final class BlockbenchGeometry {
             if (rotation % 90 != 0)
                 throw new IllegalArgumentException(
                         "Cube face UV rotation must be a multiple of 90");
-            List<BlockbenchVector> coords = new ArrayList<>();
+            List<Vector3> coords = new ArrayList<>();
             for (int i = 0; i < 4; i++) {
                 int corner = Math.floorMod(i + rotation / 90, 4);
                 double u = uv.get(corner < 2 ? 0 : 2).getAsDouble() / tex.uvWidth();
                 double v =
                         uv.get(corner == 0 || corner == 3 ? 1 : 3).getAsDouble() / tex.uvHeight();
-                coords.add(new BlockbenchVector(u, v, 0));
+                coords.add(new Vector3(u, v, 0));
             }
             int tint =
                     face.has("tint")
@@ -233,8 +236,8 @@ public final class BlockbenchGeometry {
     }
 
     private static JsonArray boxUv(JsonObject cube, JsonModelDirection direction) {
-        BlockbenchVector from = BlockbenchModelLoader.vector(cube, "from", BlockbenchVector.ZERO),
-                to = BlockbenchModelLoader.vector(cube, "to", BlockbenchVector.ZERO);
+        Vector3 from = BlockbenchModelLoader.vector(cube, "from", Vector3.ZERO),
+                to = BlockbenchModelLoader.vector(cube, "to", Vector3.ZERO);
         double w = Math.floor(to.x() - from.x() + 1E-7),
                 h = Math.floor(to.y() - from.y() + 1E-7),
                 d = Math.floor(to.z() - from.z() + 1E-7);
@@ -269,8 +272,8 @@ public final class BlockbenchGeometry {
         return uv;
     }
 
-    private static List<BlockbenchVector> vertices(
-            BlockbenchVector f, BlockbenchVector t, JsonModelDirection direction) {
+    private static List<Vector3> vertices(
+            Vector3 f, Vector3 t, JsonModelDirection direction) {
         double x = f.x(), y = f.y(), z = f.z(), X = t.x(), Y = t.y(), Z = t.z();
         double[][] vertices =
                 switch (direction) {
@@ -281,8 +284,8 @@ public final class BlockbenchGeometry {
                     case WEST -> new double[][]{{x, Y, z}, {x, y, z}, {x, y, Z}, {x, Y, Z}};
                     case EAST -> new double[][]{{X, Y, Z}, {X, y, Z}, {X, y, z}, {X, Y, z}};
                 };
-        List<BlockbenchVector> result = new ArrayList<>();
-        for (double[] p : vertices) result.add(new BlockbenchVector(p[0], p[1], p[2]));
+        List<Vector3> result = new ArrayList<>();
+        for (double[] p : vertices) result.add(new Vector3(p[0], p[1], p[2]));
         return result;
     }
 }

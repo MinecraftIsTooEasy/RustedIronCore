@@ -1,5 +1,8 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.api.math.Matrix4;
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -13,23 +16,23 @@ import java.util.Map;
  */
 public final class BlockbenchSkinning {
 
-    public static Map<String, BlockbenchVector> deform(
+    public static Map<String, Vector3> deform(
             BlockbenchModel model,
             BlockbenchPose pose,
             BlockbenchNode mesh,
-            Map<String, BlockbenchVector> vertices) {
-        Map<String, BlockbenchMatrix> transforms = transforms(model, pose, mesh, vertices.keySet());
-        Map<String, BlockbenchVector> result = new LinkedHashMap<>();
+            Map<String, Vector3> vertices) {
+        Map<String, Matrix4> transforms = transforms(model, pose, mesh, vertices.keySet());
+        Map<String, Vector3> result = new LinkedHashMap<>();
         for (var entry : vertices.entrySet())
             result.put(
                     entry.getKey(),
                     transforms
-                            .getOrDefault(entry.getKey(), BlockbenchMatrix.IDENTITY)
+                            .getOrDefault(entry.getKey(), Matrix4.IDENTITY)
                             .transform(entry.getValue()));
         return result;
     }
 
-    static Map<String, BlockbenchMatrix> transforms(
+    static Map<String, Matrix4> transforms(
             BlockbenchModel model,
             BlockbenchPose pose,
             BlockbenchNode mesh,
@@ -37,13 +40,13 @@ public final class BlockbenchSkinning {
         BlockbenchNode armature = model.nodes().get(mesh.parent());
         if (armature == null || !armature.type().equals("armature")) return Map.of();
         BlockbenchPose bindPose = model.bindPose();
-        BlockbenchMatrix inverseArmature = pose.objectMatrix(armature).inverse();
-        BlockbenchMatrix bindMatrix = inverseArmature.multiply(pose.objectMatrix(mesh));
-        BlockbenchMatrix inverseBind = bindMatrix.inverse();
-        BlockbenchMatrix restArmature = bindPose.objectMatrix(armature).inverse();
+        Matrix4 inverseArmature = pose.objectMatrix(armature).inverse();
+        Matrix4 bindMatrix = inverseArmature.multiply(pose.objectMatrix(mesh));
+        Matrix4 inverseBind = bindMatrix.inverse();
+        Matrix4 restArmature = bindPose.objectMatrix(armature).inverse();
         List<BlockbenchNode> bones = new ArrayList<>();
         collect(model, armature.id(), bones);
-        Map<String, BlockbenchMatrix> matrices = new HashMap<>();
+        Map<String, Matrix4> matrices = new HashMap<>();
         for (BlockbenchNode bone : bones)
             matrices.put(
                     bone.id(),
@@ -51,7 +54,7 @@ public final class BlockbenchSkinning {
                             .multiply(pose.objectMatrix(bone))
                             .multiply(
                                     restArmature.multiply(bindPose.objectMatrix(bone)).inverse()));
-        Map<String, BlockbenchMatrix> result = new LinkedHashMap<>();
+        Map<String, Matrix4> result = new LinkedHashMap<>();
         for (String vertex : vertices) {
             Map<String, Double> weights = new HashMap<>();
             List<BlockbenchNode> affecting = new ArrayList<>();
@@ -87,7 +90,7 @@ public final class BlockbenchSkinning {
             }
             result.put(
                     vertex,
-                    inverseBind.multiply(BlockbenchMatrix.of(weighted)).multiply(bindMatrix));
+                    inverseBind.multiply(Matrix4.of(weighted)).multiply(bindMatrix));
         }
         return result;
     }

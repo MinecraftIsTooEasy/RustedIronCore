@@ -1,5 +1,7 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
@@ -207,9 +209,9 @@ public final class BlockbenchTextureAnimation {
     /**
      * Blockbench's floating display_height is preserved as a UV range on the original sheet.
      */
-    public BlockbenchVector mapUv(BlockbenchVector uv, double seconds) {
+    public Vector3 mapUv(Vector3 uv, double seconds) {
         return sheet
-                ? new BlockbenchVector(uv.x(), (uv.y() + frameIndex(seconds)) / frameCount, uv.z())
+                ? new Vector3(uv.x(), (uv.y() + frameIndex(seconds)) / frameCount, uv.z())
                 : uv;
     }
 

@@ -1,5 +1,7 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import java.util.List;
 
 /**
@@ -8,9 +10,9 @@ import java.util.List;
 public record BlockbenchTriangle(
         String nodeId,
         int textureIndex,
-        List<BlockbenchVector> vertices,
-        List<BlockbenchVector> uv,
-        List<BlockbenchVector> normals)
+        List<Vector3> vertices,
+        List<Vector3> uv,
+        List<Vector3> normals)
         implements BlockbenchPrimitive {
 
     public BlockbenchTriangle {

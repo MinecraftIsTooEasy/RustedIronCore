@@ -1,5 +1,9 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.api.math.Matrix4;
+import moddedmite.rustedironcore.api.math.Quaternion;
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import moddedmite.rustedironcore.api.model.JsonModelRenderType;
 import moddedmite.rustedironcore.internal.client.render.AnimatedJavaDisplayRenderer;
 import moddedmite.rustedironcore.internal.client.render.BlockbenchBlockEntityBatch;
@@ -261,7 +265,7 @@ public final class BlockbenchModelRenderer {
                                 context.worldContext(),
                                 context.worldContext()
                                         .nodeMatrix(pose, owner)
-                                        .transform(BlockbenchVector.ZERO),
+                                        .transform(Vector3.ZERO),
                                 appearance.shadowRadius(node),
                                 appearance.shadowStrength(node));
                     }
@@ -310,18 +314,18 @@ public final class BlockbenchModelRenderer {
             GL11.glGetDouble(GL11.GL_MODELVIEW_MATRIX, view);
             double[] values = new double[16];
             view.get(values);
-            BlockbenchMatrix camera = BlockbenchMatrix.of(values).inverse();
+            Matrix4 camera = Matrix4.of(values).inverse();
             geometryContext = new BlockbenchGeometryContext(
-                    camera.transform(BlockbenchVector.ZERO).multiply(16),
+                    camera.transform(Vector3.ZERO).multiply(16),
                     camera.rotation(),
                     context.worldContext() == null
-                            ? BlockbenchQuaternion.IDENTITY
+                            ? Quaternion.IDENTITY
                             : context.worldContext().modelToWorld().get().rotation(),
                     BlockbenchModels.INSTANCE::image);
         } else if (node.type().equals("texture_mesh") || node.type().equals("generated_item_mesh")) {
             geometryContext = new BlockbenchGeometryContext(
                     BlockbenchGeometryContext.DEFAULT.cameraPosition(),
-                    BlockbenchQuaternion.IDENTITY, BlockbenchQuaternion.IDENTITY,
+                    Quaternion.IDENTITY, Quaternion.IDENTITY,
                     BlockbenchModels.INSTANCE::image);
         }
         if (node.type().equals("billboard")) GL11.glDisable(GL11.GL_CULL_FACE);
@@ -342,15 +346,15 @@ public final class BlockbenchModelRenderer {
         if (mode.equals("fixed")) return;
         if (!Set.of("vertical", "horizontal", "center").contains(mode))
             throw new IllegalArgumentException("Unknown display billboard mode: " + mode);
-        BlockbenchQuaternion delta =
+        Quaternion delta =
                 context.orientation("fixed").inverse().multiply(context.orientation(mode));
         DoubleBuffer matrix = BufferUtils.createDoubleBuffer(16);
         matrix.put(
-                        BlockbenchMatrix.transform(
-                                        BlockbenchVector.ZERO,
-                                        BlockbenchVector.ZERO,
+                        Matrix4.transform(
+                                        Vector3.ZERO,
+                                        Vector3.ZERO,
                                         delta,
-                                        BlockbenchVector.ONE)
+                                        Vector3.ONE)
                                 .values())
                 .flip();
         GL11.glMultMatrix(matrix);

@@ -1,12 +1,13 @@
 package moddedmite.rustedironcore.api.entity;
 
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import moddedmite.rustedironcore.api.advancement.CriteriaTriggers;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchAnimationContext;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchModelLoader;
-import moddedmite.rustedironcore.api.model.blockbench.BlockbenchVector;
 import moddedmite.rustedironcore.internal.command.AnimationCommandSource;
 import moddedmite.rustedironcore.internal.command.AnimationFunctions;
 import moddedmite.rustedironcore.internal.model.ModelEntityData;
@@ -225,7 +226,7 @@ public final class Interaction extends Entity {
                         config.get(field).getAsString(),
                         new AnimationCommandSource(
                                 BlockbenchAnimationContext.of(this),
-                                new BlockbenchVector(posX, posY, posZ)));
+                                new Vector3(posX, posY, posZ)));
             // AJ consumes action data only after its registered callback has run.
             if (type.equals("attack")) attack = null;
             else interaction = null;

@@ -1,5 +1,8 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.api.math.Quaternion;
+import moddedmite.rustedironcore.api.math.Vector3;
+
 /**
  * The root orientation supplied by the caller, and the active camera orientation (degrees).
  */
@@ -20,7 +23,7 @@ public record BlockbenchRenderContext(
     /**
      * DisplayRenderer.calculateOrientation's YXZ rotations.
      */
-    public BlockbenchQuaternion orientation(String billboard) {
+    public Quaternion orientation(String billboard) {
         double yaw =
                 switch (billboard) {
                     case "vertical", "center" -> cameraYaw - 180;
@@ -31,8 +34,8 @@ public record BlockbenchRenderContext(
                     case "horizontal", "center" -> -cameraPitch;
                     default -> entityPitch;
                 };
-        BlockbenchQuaternion y = BlockbenchQuaternion.fromEuler(new BlockbenchVector(0, -yaw, 0));
-        BlockbenchQuaternion x = BlockbenchQuaternion.fromEuler(new BlockbenchVector(pitch, 0, 0));
+        Quaternion y = Quaternion.fromEuler(new Vector3(0, -yaw, 0));
+        Quaternion x = Quaternion.fromEuler(new Vector3(pitch, 0, 0));
         return y.multiply(x);
     }
 }

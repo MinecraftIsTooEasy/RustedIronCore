@@ -1,5 +1,9 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.api.math.Matrix4;
+import moddedmite.rustedironcore.api.math.Quaternion;
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import moddedmite.rustedironcore.api.model.equipment.EquipmentSlot;
 import moddedmite.rustedironcore.api.model.equipment.HumanoidPart;
 import moddedmite.rustedironcore.api.model.equipment.HumanoidPose;
@@ -7,7 +11,6 @@ import moddedmite.rustedironcore.api.model.equipment.HumanoidPose;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.ModelBiped;
-import net.minecraft.ModelRenderer;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -20,12 +23,12 @@ import java.util.Map;
 @Environment(EnvType.CLIENT)
 public final class BlockbenchHumanoidModel {
 
-    private static final BlockbenchVector FLIP = new BlockbenchVector(-1, -1, 1);
-    private static final BlockbenchMatrix BASIS = BlockbenchMatrix.transform(
-            BlockbenchVector.ZERO, new BlockbenchVector(0, 24, 0), BlockbenchQuaternion.IDENTITY, FLIP);
-    private static final BlockbenchMatrix AXES = BlockbenchMatrix.transform(
-            BlockbenchVector.ZERO, BlockbenchVector.ZERO, BlockbenchQuaternion.IDENTITY, FLIP);
-    private static final BlockbenchMatrix INVERSE_BASIS = BASIS.inverse();
+    private static final Vector3 FLIP = new Vector3(-1, -1, 1);
+    private static final Matrix4 BASIS = Matrix4.transform(
+            Vector3.ZERO, new Vector3(0, 24, 0), Quaternion.IDENTITY, FLIP);
+    private static final Matrix4 AXES = Matrix4.transform(
+            Vector3.ZERO, Vector3.ZERO, Quaternion.IDENTITY, FLIP);
+    private static final Matrix4 INVERSE_BASIS = BASIS.inverse();
 
     private final BlockbenchModel model;
     private final Map<String, HumanoidPart> bindings = new HashMap<>();
@@ -85,18 +88,18 @@ public final class BlockbenchHumanoidModel {
      * @return independent immutable equipped pose; never null
      */
     public BlockbenchPose pose(BlockbenchPose animation, HumanoidPose parent, EquipmentSlot slot) {
-        Map<String, BlockbenchMatrix> matrices = new HashMap<>();
-        Map<String, BlockbenchMatrix> localMatrices = new HashMap<>();
+        Map<String, Matrix4> matrices = new HashMap<>();
+        Map<String, Matrix4> localMatrices = new HashMap<>();
         Map<String, Boolean> visibility = new HashMap<>();
         for (BlockbenchNode node : this.model.hierarchy()) {
-            BlockbenchMatrix local = animation.localMatrix(node.id());
+            Matrix4 local = animation.localMatrix(node.id());
             HumanoidPart binding = this.bindings.get(node.id());
-            BlockbenchMatrix matrix;
+            Matrix4 matrix;
             if (binding != null) {
                 matrix = INVERSE_BASIS.multiply(parent.parts().get(binding)).multiply(AXES)
-                        .multiply(BlockbenchMatrix.transform(BlockbenchVector.ZERO, node.origin().multiply(-1),
-                                BlockbenchQuaternion.IDENTITY, BlockbenchVector.ONE)).multiply(local);
-            } else matrix = (node.parent() == null ? BlockbenchMatrix.IDENTITY : matrices.get(node.parent())).multiply(local);
+                        .multiply(Matrix4.transform(Vector3.ZERO, node.origin().multiply(-1),
+                                Quaternion.IDENTITY, Vector3.ONE)).multiply(local);
+            } else matrix = (node.parent() == null ? Matrix4.IDENTITY : matrices.get(node.parent())).multiply(local);
             matrices.put(node.id(), matrix);
             localMatrices.put(node.id(), local);
             HumanoidPart owner = this.owners.get(node.id());
@@ -113,22 +116,7 @@ public final class BlockbenchHumanoidModel {
      * @param part humanoid joint
      * @return model-space matrix in native pixel coordinates; never null
      */
-    public static BlockbenchMatrix partMatrix(ModelBiped model, HumanoidPart part) {
-        ModelRenderer joint = part.getPart(model);
-        BlockbenchMatrix matrix = BlockbenchMatrix.transform(
-                BlockbenchVector.ZERO,
-                new BlockbenchVector(joint.rotationPointX + joint.offsetX * 16,
-                        joint.rotationPointY + joint.offsetY * 16, joint.rotationPointZ + joint.offsetZ * 16),
-                BlockbenchQuaternion.fromEuler(new BlockbenchVector(
-                        Math.toDegrees(joint.rotateAngleX), Math.toDegrees(joint.rotateAngleY),
-                        Math.toDegrees(joint.rotateAngleZ))), BlockbenchVector.ONE);
-        if (!model.isChild) return matrix;
-        boolean head = part == HumanoidPart.HEAD;
-        double scale = head ? 0.75 : 0.5;
-        return BlockbenchMatrix.transform(BlockbenchVector.ZERO, BlockbenchVector.ZERO,
-                        BlockbenchQuaternion.IDENTITY, new BlockbenchVector(scale, scale, scale))
-                .multiply(BlockbenchMatrix.transform(BlockbenchVector.ZERO,
-                        new BlockbenchVector(0, head ? 16 : 24, 0),
-                        BlockbenchQuaternion.IDENTITY, BlockbenchVector.ONE)).multiply(matrix);
+    public static Matrix4 partMatrix(ModelBiped model, HumanoidPart part) {
+        return HumanoidPose.partMatrix(model, part);
     }
 }

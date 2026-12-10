@@ -1,5 +1,7 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.api.math.Vector3;
+
 /**
  * Client texture binding and animated UV mapping used while emitting model primitives.
  */
@@ -28,7 +30,7 @@ public interface BlockbenchTextureResolver {
      * @param uv authored normalized coordinates; non-null
      * @return mapped coordinates for this frame; never null
      */
-    default BlockbenchVector mapUv(BlockbenchTexture texture, BlockbenchVector uv) {
+    default Vector3 mapUv(BlockbenchTexture texture, Vector3 uv) {
         return uv;
     }
 

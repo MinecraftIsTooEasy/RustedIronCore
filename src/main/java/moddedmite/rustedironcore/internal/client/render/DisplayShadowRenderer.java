@@ -1,8 +1,9 @@
 package moddedmite.rustedironcore.internal.client.render;
 
+import moddedmite.rustedironcore.api.math.Matrix4;
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchAnimationContext;
-import moddedmite.rustedironcore.api.model.blockbench.BlockbenchMatrix;
-import moddedmite.rustedironcore.api.model.blockbench.BlockbenchVector;
 
 import net.minecraft.AxisAlignedBB;
 import net.minecraft.Block;
@@ -30,14 +31,14 @@ public final class DisplayShadowRenderer {
 
     public static void render(
             BlockbenchAnimationContext context,
-            BlockbenchVector center,
+            Vector3 center,
             float radius,
             float strength) {
         if (radius <= 0 || strength <= 0) return;
         radius = Math.min(radius, 32);
-        BlockbenchMatrix worldMatrix = context.modelToWorld().get(),
+        Matrix4 worldMatrix = context.modelToWorld().get(),
                 inverse = worldMatrix.inverse();
-        BlockbenchVector camera = ClientMolangQueries.cameraPosition();
+        Vector3 camera = ClientMolangQueries.cameraPosition();
         double distance = center.subtract(camera).dot(center.subtract(camera));
         float weight = (float) (1 - distance / 256) * strength;
         if (weight <= 0) return;
@@ -88,10 +89,10 @@ public final class DisplayShadowRenderer {
             int x,
             int y,
             int z,
-            BlockbenchVector center,
+            Vector3 center,
             float radius,
             float weight,
-            BlockbenchMatrix inverse) {
+            Matrix4 inverse) {
         if (!world.blockExists(x, y - 1, z) || world.getBlockLightValue(x, y, z) <= 3) return;
         Block block = world.getBlock(x, y - 1, z);
         if (block == null
@@ -120,8 +121,8 @@ public final class DisplayShadowRenderer {
                         {maxX, height, maxZ},
                         {maxX, height, minZ}
                 }) {
-            BlockbenchVector local =
-                    inverse.transform(new BlockbenchVector(vertex[0], vertex[1], vertex[2]));
+            Vector3 local =
+                    inverse.transform(new Vector3(vertex[0], vertex[1], vertex[2]));
             t.addVertexWithUV(
                     local.x(),
                     local.y(),

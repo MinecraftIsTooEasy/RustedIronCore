@@ -1,12 +1,13 @@
 package moddedmite.rustedironcore.internal.command;
 
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import com.google.gson.JsonObject;
 import com.mojang.brigadier.StringReader;
 
 import moddedmite.rustedironcore.api.advancement.AdvancementContext;
 import moddedmite.rustedironcore.api.advancement.Advancements;
 import moddedmite.rustedironcore.api.model.animatedjava.DisplayBlockState;
-import moddedmite.rustedironcore.api.model.blockbench.BlockbenchVector;
 import moddedmite.rustedironcore.internal.advancement.AdvancementLocationPredicates;
 import moddedmite.rustedironcore.internal.advancement.AdvancementLootConditions;
 import moddedmite.rustedironcore.internal.chat.NbtPathEvaluator;
@@ -93,7 +94,7 @@ public final class AnimationConditions {
     }
 
     private static boolean block(StringReader reader, AnimationCommandSource source) {
-        BlockbenchVector position = position(reader, source);
+        Vector3 position = position(reader, source);
         String argument = AnimationArguments.token(reader);
         int compound = argument.indexOf('{');
         String state = compound < 0 ? argument : argument.substring(0, compound);
@@ -116,7 +117,7 @@ public final class AnimationConditions {
     }
 
     private static boolean loaded(StringReader reader, AnimationCommandSource source) {
-        BlockbenchVector position = position(reader, source);
+        Vector3 position = position(reader, source);
         return source.context()
                 .world()
                 .blockExists(floor(position.x()), floor(position.y()), floor(position.z()));
@@ -162,7 +163,7 @@ public final class AnimationConditions {
                 tag = AnimationEntitySelector.nbt(selected.get(0));
             }
             case "block" -> {
-                BlockbenchVector position = position(reader, source);
+                Vector3 position = position(reader, source);
                 TileEntity tile =
                         source.context()
                                 .world()
@@ -189,7 +190,7 @@ public final class AnimationConditions {
     }
 
     private static boolean blocks(StringReader reader, AnimationCommandSource source) {
-        BlockbenchVector start = position(reader, source),
+        Vector3 start = position(reader, source),
                 end = position(reader, source),
                 destination = position(reader, source);
         String mode = AnimationArguments.token(reader);
@@ -235,18 +236,18 @@ public final class AnimationConditions {
         return true;
     }
 
-    private static BlockbenchVector position(StringReader reader, AnimationCommandSource source) {
+    private static Vector3 position(StringReader reader, AnimationCommandSource source) {
         String x = AnimationArguments.token(reader),
                 y = AnimationArguments.token(reader),
                 z = AnimationArguments.token(reader);
         if (x.startsWith("^") || y.startsWith("^") || z.startsWith("^")) {
             if (!x.startsWith("^") || !y.startsWith("^") || !z.startsWith("^"))
                 throw new IllegalArgumentException("Cannot mix local and world coordinates");
-            BlockbenchVector offset = new BlockbenchVector(local(x), local(y), local(z));
+            Vector3 offset = new Vector3(local(x), local(y), local(z));
             return source.position()
                     .add(source.context().modelToWorld().get().rotation().transform(offset));
         }
-        return new BlockbenchVector(
+        return new Vector3(
                 AnimationArguments.coordinate(x, source.position().x()),
                 AnimationArguments.coordinate(y, source.position().y()),
                 AnimationArguments.coordinate(z, source.position().z()));

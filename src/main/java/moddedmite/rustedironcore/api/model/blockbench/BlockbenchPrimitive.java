@@ -1,5 +1,7 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import java.util.List;
 
 /**
@@ -11,11 +13,11 @@ public interface BlockbenchPrimitive {
 
     int textureIndex();
 
-    List<BlockbenchVector> vertices();
+    List<Vector3> vertices();
 
-    List<BlockbenchVector> uv();
+    List<Vector3> uv();
 
-    List<BlockbenchVector> normals();
+    List<Vector3> normals();
 
     default int tintIndex() {
         return -1;

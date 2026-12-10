@@ -1,5 +1,7 @@
 package moddedmite.rustedironcore.internal.client.render;
 
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchGeometry;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchGeometryContext;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchModel;
@@ -7,7 +9,6 @@ import moddedmite.rustedironcore.api.model.blockbench.BlockbenchNode;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchPose;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchPrimitive;
 import moddedmite.rustedironcore.api.model.blockbench.BlockbenchUvTransform;
-import moddedmite.rustedironcore.api.model.blockbench.BlockbenchVector;
 
 import org.lwjgl.opengl.GL11;
 
@@ -25,7 +26,7 @@ public final class BlockbenchVertexData {
     final int textureIndex, mode, tintIndex, emission;
     final boolean shade;
     final double[] positions;
-    final BlockbenchVector[] uv;
+    final Vector3[] uv;
     final int[] normals;
     private final int[] identityUv;
     private BlockbenchUvTransform lastTransform;
@@ -40,22 +41,22 @@ public final class BlockbenchVertexData {
         this.shade = first.shade();
         int count = faces.size() * first.vertices().size();
         this.positions = new double[count * 3];
-        this.uv = new BlockbenchVector[count];
+        this.uv = new Vector3[count];
         this.normals = new int[count];
         this.identityUv = new int[count * 2];
         int vertex = 0;
         for (BlockbenchPrimitive face : faces) {
-            List<BlockbenchVector> normals = face.normals();
+            List<Vector3> normals = face.normals();
             for (int i = 0; i < face.vertices().size(); i++, vertex++) {
-                BlockbenchVector position = face.vertices().get(i);
+                Vector3 position = face.vertices().get(i);
                 this.positions[vertex * 3] = position.x();
                 this.positions[vertex * 3 + 1] = position.y();
                 this.positions[vertex * 3 + 2] = position.z();
-                BlockbenchVector normal = normals.get(i);
+                Vector3 normal = normals.get(i);
                 this.normals[vertex] = ((byte) ((float) normal.x() * 127) & 255)
                         | ((byte) ((float) normal.y() * 127) & 255) << 8
                         | ((byte) ((float) normal.z() * 127) & 255) << 16;
-                BlockbenchVector uv = face.uv().get(i);
+                Vector3 uv = face.uv().get(i);
                 this.uv[vertex] = uv;
                 this.identityUv[vertex * 2] = Float.floatToRawIntBits((float) uv.x());
                 this.identityUv[vertex * 2 + 1] = Float.floatToRawIntBits((float) uv.y());

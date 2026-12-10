@@ -1,5 +1,7 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.api.math.Vector3;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
@@ -205,7 +207,7 @@ public final class BlockbenchModels implements ResourceManagerReloadListener {
             }
             for (BlockbenchPrimitive primitive : BlockbenchGeometry.bakeNode(
                     model, model.bindPose(), node, BlockbenchGeometryContext.DEFAULT))
-                for (BlockbenchVector uv : primitive.uv())
+                for (Vector3 uv : primitive.uv())
                     if (uv.x() < 0 || uv.x() > 1 || uv.y() < 0 || uv.y() > 1)
                         throw new IllegalArgumentException("Tiled UVs require separate model textures");
         }
@@ -226,7 +228,7 @@ public final class BlockbenchModels implements ResourceManagerReloadListener {
             }
 
             @Override
-            public BlockbenchVector mapUv(BlockbenchTexture texture, BlockbenchVector uv) {
+            public Vector3 mapUv(BlockbenchTexture texture, Vector3 uv) {
                 return (texture == boundTexture ? bound : textures.get(model).get(texture)).mapUv(uv, time);
             }
 

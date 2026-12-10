@@ -10,8 +10,7 @@ import net.fabricmc.api.Environment;
  * Extensions compose in registration order around the normal draw. They run on the client render
  * thread, must not advance game state, and must restore any state they change even on failure.
  * The same sampled geometry can be submitted with different bindings/light for texture overlays.
- * Equipment enchantment glint is submitted separately and does not rerun {@link #render}; its
- * appearance is selected once per foil-bearing equipment stack through {@link #glint}.
+ * Equipment enchantment glint is submitted separately and does not rerun this extension.
  */
 @FunctionalInterface
 @Environment(EnvType.CLIENT)
@@ -29,18 +28,4 @@ public interface EquipmentRenderExtension {
      */
     void render(EquipmentRenderContext context, BlockbenchTextureResolver textures,
                 JsonModelRenderType material, int packedLight, int color, EquipmentModelDraw next);
-
-    /**
-     * Selects the glint appearance after the base layers, in registration order. The default keeps
-     * the previous extension's selection, so existing texture-only extensions remain compatible.
-     * Called only for geometry whose model enables foil; it neither creates another geometry pass
-     * nor reevaluates animation. This must be a pure render-thread query without GL state changes.
-     * @param context current equipment sample; slot is non-null only for worn native armor
-     * @param glint previous selection, initially {@link EquipmentGlint#ARMOR} for worn equipment
-     *              or {@link EquipmentGlint#ITEM} for item views; non-null
-     * @return selected appearance; non-null, zero strength suppresses its contribution
-     */
-    default EquipmentGlint glint(EquipmentRenderContext context, EquipmentGlint glint) {
-        return glint;
-    }
 }
