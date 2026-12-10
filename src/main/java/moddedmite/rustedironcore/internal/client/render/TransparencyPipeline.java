@@ -1,5 +1,6 @@
 package moddedmite.rustedironcore.internal.client.render;
 
+import moddedmite.rustedironcore.RustedIronCore;
 import moddedmite.rustedironcore.api.model.FabulousTransparency;
 import moddedmite.rustedironcore.api.model.TransparencyTarget;
 
@@ -291,7 +292,7 @@ public final class TransparencyPipeline {
                      Minecraft.getMinecraft()
                              .getResourceManager()
                              .getResource(
-                                     new ResourceLocation("rusted_iron_core", "shaders/program/" + file))
+                                     new ResourceLocation(RustedIronCore.RESOURCE_NAMESPACE, "shaders/program/" + file))
                              .getInputStream()) {
             return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException exception) {

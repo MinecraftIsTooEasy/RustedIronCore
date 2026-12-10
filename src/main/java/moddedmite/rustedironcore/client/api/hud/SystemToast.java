@@ -1,5 +1,6 @@
 package moddedmite.rustedironcore.client.api.hud;
 
+import moddedmite.rustedironcore.RustedIronCore;
 import moddedmite.rustedironcore.api.hud.SystemToastData;
 import moddedmite.rustedironcore.internal.client.hud.ClientHud;
 import net.fabricmc.api.EnvType;
@@ -11,7 +12,7 @@ import java.util.List;
 @Environment(EnvType.CLIENT)
 public final class SystemToast implements Toast {
 
-    private static final ResourceLocation BACKGROUND = new ResourceLocation("ric", "textures/gui/sprites/toast/system.png", false);
+    private static final ResourceLocation BACKGROUND = new ResourceLocation(RustedIronCore.RESOURCE_NAMESPACE, "textures/gui/sprites/toast/system.png", false);
     private SystemToastData data;
     private List<String> messageLines;
     private final int width;

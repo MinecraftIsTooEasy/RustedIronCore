@@ -258,7 +258,7 @@ AJ `interaction` 使用真实的不可见交互实体：支持静态宽高、随
 
 本地存在测试源码时，可手动运行 `gradlew testJsonModels testBlockbenchModels testBootstrapEventBus`；`testBlockbenchModels -PblockbenchModelCorpus=<zip>` 可加载模型样本，`testModelRendering -PmodelRenderNatives=<natives>` 使用无窗口 LWJGL Pbuffer。测试任务不挂接正式 `build/check`，这些检查也不能代替游戏内整合包画面验证。
 
-JS 版本和许可证见 `assets/rusted_iron_core/runtime/THIRD-PARTY.md`。在 `scripts/model-runtime/` 执行 `npm ci`、`npm run build` 可重建运行时；游戏运行不需要 Node.js。
+JS 版本和许可证见 `assets/ric/runtime/THIRD-PARTY.md`。在 `scripts/model-runtime/` 执行 `npm ci`、`npm run build` 可重建运行时；游戏运行不需要 Node.js。
 
 - [Blockbench 官方格式](https://www.blockbench.net/wiki/docs/bbmodel/)
 - [Blockbench 官方源码](https://github.com/JannisX11/blockbench)

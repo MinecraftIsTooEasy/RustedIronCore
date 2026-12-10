@@ -1,5 +1,6 @@
 package moddedmite.rustedironcore.client.api.hud;
 
+import moddedmite.rustedironcore.RustedIronCore;
 import moddedmite.rustedironcore.api.chat.TextComponent;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -10,7 +11,7 @@ import javax.annotation.Nullable;
 @Environment(EnvType.CLIENT)
 public final class TutorialToast implements Toast {
 
-    private static final ResourceLocation BACKGROUND = new ResourceLocation("ric", "textures/gui/sprites/toast/tutorial.png", false);
+    private static final ResourceLocation BACKGROUND = new ResourceLocation(RustedIronCore.RESOURCE_NAMESPACE, "textures/gui/sprites/toast/tutorial.png", false);
     private final Object token;
     private final TutorialToastIcon icon;
     private final TextComponent title;

@@ -1,5 +1,6 @@
 package moddedmite.rustedironcore.mixin.client.audio;
 
+import moddedmite.rustedironcore.RustedIronCore;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import moddedmite.rustedironcore.api.sound.ResourceSoundPlayer;
@@ -74,7 +75,7 @@ public abstract class SoundManagerMixin implements ResourceSoundAccess {
     public abstract void playEntitySound(String name, Entity entity, float volume, float pitch, boolean loop);
 
     @Unique
-    private static final ResourceLocation ric$bossMusic = new ResourceLocation("ric", "sounds/music/game/end/boss.ogg", false);
+    private static final ResourceLocation ric$bossMusic = new ResourceLocation(RustedIronCore.RESOURCE_NAMESPACE, "sounds/music/game/end/boss.ogg", false);
 
     @Unique
     private boolean ric$playingBossMusic;

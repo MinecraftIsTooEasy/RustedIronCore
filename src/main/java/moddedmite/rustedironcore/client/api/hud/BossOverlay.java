@@ -1,5 +1,6 @@
 package moddedmite.rustedironcore.client.api.hud;
 
+import moddedmite.rustedironcore.RustedIronCore;
 import moddedmite.rustedironcore.api.hud.BossBarOverlay;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -32,7 +33,7 @@ public final class BossOverlay {
     private final Map<UUID, ClientBossBar> bars = new LinkedHashMap<>();
 
     private static ResourceLocation texture(String name) {
-        return new ResourceLocation("ric", "textures/gui/sprites/boss_bar/" + name + ".png", false);
+        return new ResourceLocation(RustedIronCore.RESOURCE_NAMESPACE, "textures/gui/sprites/boss_bar/" + name + ".png", false);
     }
 
     public void add(ClientBossBar bar) {

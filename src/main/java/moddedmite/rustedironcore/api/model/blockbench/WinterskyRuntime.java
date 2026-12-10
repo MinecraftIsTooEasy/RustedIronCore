@@ -1,5 +1,6 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.RustedIronCore;
 import moddedmite.rustedironcore.api.math.Vector3;
 
 import com.google.gson.JsonParser;
@@ -188,7 +189,7 @@ public final class WinterskyRuntime implements AutoCloseable {
         Context context = enter();
         try (var stream =
                      WinterskyRuntime.class.getResourceAsStream(
-                             "/assets/rusted_iron_core/runtime/" + resource)) {
+                             "/assets/" + RustedIronCore.RESOURCE_NAMESPACE + "/runtime/" + resource)) {
             if (stream == null)
                 throw new IllegalStateException("Missing particle runtime " + resource);
             return context.compileString(

@@ -1,5 +1,6 @@
 package moddedmite.rustedironcore.internal.network.packets;
 
+import moddedmite.rustedironcore.RustedIronCore;
 import moddedmite.rustedironcore.internal.advancement.AdvancementNetwork;
 import moddedmite.rustedironcore.internal.client.advancement.ClientAdvancements;
 import moddedmite.rustedironcore.network.Packet;
@@ -11,7 +12,7 @@ import net.minecraft.ResourceLocation;
 
 public record S2CAdvancements(int transfer, int index, boolean last, byte[] bytes) implements Packet {
 
-    public static final ResourceLocation CHANNEL = new ResourceLocation("ric", "advancements");
+    public static final ResourceLocation CHANNEL = new ResourceLocation(RustedIronCore.RESOURCE_NAMESPACE, "advancements");
 
     public S2CAdvancements(PacketByteBuf buffer) {
         this(buffer.readInt(), buffer.readInt(), buffer.readBoolean(), readPayload(buffer));

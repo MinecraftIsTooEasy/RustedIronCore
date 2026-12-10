@@ -1,5 +1,6 @@
 package moddedmite.rustedironcore.client.api.hud;
 
+import moddedmite.rustedironcore.RustedIronCore;
 import moddedmite.rustedironcore.api.chat.TextComponent;
 import moddedmite.rustedironcore.api.sound.ResourceSoundPlayer;
 import net.fabricmc.api.EnvType;
@@ -13,8 +14,8 @@ import java.util.List;
 @Environment(EnvType.CLIENT)
 public final class AdvancementToast implements Toast {
 
-    private static final ResourceLocation BACKGROUND = new ResourceLocation("ric", "textures/gui/sprites/toast/advancement.png", false);
-    private static final ResourceLocation CHALLENGE_SOUND = new ResourceLocation("ric", "sounds/ui/toast/challenge_complete.ogg", false);
+    private static final ResourceLocation BACKGROUND = new ResourceLocation(RustedIronCore.RESOURCE_NAMESPACE, "textures/gui/sprites/toast/advancement.png", false);
+    private static final ResourceLocation CHALLENGE_SOUND = new ResourceLocation(RustedIronCore.RESOURCE_NAMESPACE, "sounds/ui/toast/challenge_complete.ogg", false);
     private final Object token;
     private final TextComponent title;
     private final ItemStack icon;

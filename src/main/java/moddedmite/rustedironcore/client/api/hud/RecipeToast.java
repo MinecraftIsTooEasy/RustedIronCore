@@ -1,5 +1,6 @@
 package moddedmite.rustedironcore.client.api.hud;
 
+import moddedmite.rustedironcore.RustedIronCore;
 import moddedmite.rustedironcore.api.chat.TextComponent;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -12,7 +13,7 @@ import java.util.List;
 @Environment(EnvType.CLIENT)
 public final class RecipeToast implements Toast {
 
-    private static final ResourceLocation BACKGROUND = new ResourceLocation("ric", "textures/gui/sprites/toast/recipe.png", false);
+    private static final ResourceLocation BACKGROUND = new ResourceLocation(RustedIronCore.RESOURCE_NAMESPACE, "textures/gui/sprites/toast/recipe.png", false);
     private static final TextComponent TITLE = TextComponent.translatable("ric.hud.recipe.title");
     private static final TextComponent DESCRIPTION = TextComponent.translatable("ric.hud.recipe.description");
     private final List<RecipeToastEntry> recipes = new ArrayList<>();

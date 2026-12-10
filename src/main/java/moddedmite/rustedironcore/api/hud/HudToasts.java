@@ -1,12 +1,13 @@
 package moddedmite.rustedironcore.api.hud;
 
+import moddedmite.rustedironcore.RustedIronCore;
 import moddedmite.rustedironcore.api.chat.TextComponentSerializer;
 import moddedmite.rustedironcore.internal.hud.HudPacketCodec;
 import net.minecraft.ResourceLocation;
 
 public final class HudToasts {
 
-    public static final ToastType<SystemToastData> SYSTEM = new ToastType<>(new ResourceLocation("ric", "system"),
+    public static final ToastType<SystemToastData> SYSTEM = new ToastType<>(new ResourceLocation(RustedIronCore.RESOURCE_NAMESPACE, "system"),
             buffer -> new SystemToastData(new ResourceLocation(buffer.readString(), false),
                     HudPacketCodec.readText(buffer), HudPacketCodec.readOptionalText(buffer),
                     buffer.readLong(), buffer.readBoolean()),

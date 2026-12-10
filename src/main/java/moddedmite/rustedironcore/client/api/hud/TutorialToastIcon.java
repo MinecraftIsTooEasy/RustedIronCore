@@ -1,5 +1,6 @@
 package moddedmite.rustedironcore.client.api.hud;
 
+import moddedmite.rustedironcore.RustedIronCore;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.ResourceLocation;
@@ -18,7 +19,7 @@ public enum TutorialToastIcon {
     private final ResourceLocation texture;
 
     TutorialToastIcon(String name) {
-        texture = new ResourceLocation("ric", "textures/gui/sprites/toast/" + name + ".png", false);
+        texture = new ResourceLocation(RustedIronCore.RESOURCE_NAMESPACE, "textures/gui/sprites/toast/" + name + ".png", false);
     }
 
     public void render(HudGraphics graphics, int x, int y) {

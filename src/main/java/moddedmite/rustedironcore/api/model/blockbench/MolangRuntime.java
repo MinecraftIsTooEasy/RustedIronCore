@@ -1,5 +1,6 @@
 package moddedmite.rustedironcore.api.model.blockbench;
 
+import moddedmite.rustedironcore.RustedIronCore;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
@@ -250,7 +251,7 @@ public final class MolangRuntime implements BlockbenchExpressionEvaluator {
     private static String readSource() {
         try (var stream =
                      MolangRuntime.class.getResourceAsStream(
-                             "/assets/rusted_iron_core/runtime/molangjs.cjs")) {
+                             "/assets/" + RustedIronCore.RESOURCE_NAMESPACE + "/runtime/molangjs.cjs")) {
             if (stream == null) throw new IllegalStateException("Missing bundled MolangJS parser");
             try (var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
                 StringBuilder source = new StringBuilder();

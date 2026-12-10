@@ -5,7 +5,7 @@ const modulesDir = path.resolve(process.argv[2] || path.join(__dirname, 'node_mo
 const dependency = name => path.join(modulesDir, name);
 const babel = require(dependency('@babel/standalone'));
 const root = path.resolve(__dirname, '../..');
-const runtime = path.join(root, 'src/main/resources/assets/rusted_iron_core/runtime');
+const runtime = path.join(root, 'src/main/resources/assets/ric/runtime');
 const licenses = path.join(root, 'src/main/resources/META-INF/licenses');
 const lower = source => babel.transform(source, {
   presets: [['env', {targets: {ie: '11'}, modules: false}]],

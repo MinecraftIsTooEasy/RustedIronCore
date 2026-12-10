@@ -1,8 +1,10 @@
 package moddedmite.rustedironcore;
 
+import moddedmite.rustedironcore.api.energy.RustedEnergy;
 import moddedmite.rustedironcore.api.event.Handlers;
 import moddedmite.rustedironcore.api.advancement.CriteriaTriggers;
 import moddedmite.rustedironcore.api.util.FabricUtil;
+import moddedmite.rustedironcore.internal.client.energy.RustedEnergyTooltipListener;
 import moddedmite.rustedironcore.internal.config.RICConfig;
 import moddedmite.rustedironcore.internal.advancement.AdvancementEvents;
 import moddedmite.rustedironcore.internal.event.listeners.CommandRegistry;
@@ -10,6 +12,7 @@ import moddedmite.rustedironcore.internal.event.listeners.DimensionRegistry;
 import moddedmite.rustedironcore.internal.event.listeners.ModelEntityRegistry;
 import moddedmite.rustedironcore.internal.event.listeners.PlayerEventListener;
 import moddedmite.rustedironcore.internal.event.listeners.TickListener;
+import moddedmite.rustedironcore.internal.multiblock.MultiblockTrackerImpl;
 import moddedmite.rustedironcore.internal.network.Packets;
 import moddedmite.rustedironcore.network.Network;
 import net.fabricmc.api.ModInitializer;
@@ -24,7 +27,13 @@ public class RustedIronCore implements ModInitializer {
 
     public static final String MOD_ID = "rusted_iron_core";
     public static final String MOD_NAME = "RustedIronCore";
-    public static final String MOD_ID_ABBR = "ric";
+    /**
+     * Namespace for RIC's bundled resources and namespaced API identifiers: {@code ric}.
+     * Resource files live under {@code assets/ric/}; the FML resource domain is registered by RIC
+     * during client initialization. Reading this constant requires no initialization or GL context.
+     * The loader's mod ID remains {@link #MOD_ID}.
+     */
+    public static final String RESOURCE_NAMESPACE = "ric";
 
     @Override
     public Optional<ConfigRegistry> createConfig() {
@@ -41,9 +50,10 @@ public class RustedIronCore implements ModInitializer {
     }
 
     private void initClient() {
-        ModResourceManager.addResourcePackDomain(MOD_ID_ABBR);
+        ModResourceManager.addResourcePackDomain(RESOURCE_NAMESPACE);
         Network.initClient(packet -> Minecraft.getMinecraft().getNetHandler().addToSendQueue(packet.toVanilla()));
         Packets.registerClientReaders();
+        Handlers.Tooltip.register(new RustedEnergyTooltipListener());
     }
 
     private void initServer() {
@@ -55,6 +65,8 @@ public class RustedIronCore implements ModInitializer {
         ModelEntityRegistry modelEntities = new ModelEntityRegistry();
         MITEEvents.MITE_EVENT_BUS.register(modelEntities);
         Handlers.EntityTracker.register(modelEntities);
+        RustedEnergy.init();
+        MultiblockTrackerImpl.init();
         CriteriaTriggers.init();
         AdvancementEvents advancements = new AdvancementEvents();
         Handlers.Initialization.register(advancements);

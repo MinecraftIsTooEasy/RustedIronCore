@@ -1,5 +1,6 @@
 package moddedmite.rustedironcore.internal.client.render;
 
+import moddedmite.rustedironcore.RustedIronCore;
 import net.minecraft.Minecraft;
 import net.minecraft.ResourceLocation;
 
@@ -34,7 +35,7 @@ public final class GlintPipeline {
             client.getTextureManager()
                     .bindTexture(
                             new ResourceLocation(
-                                    "rusted_iron_core",
+                                    RustedIronCore.RESOURCE_NAMESPACE,
                                     "textures/misc/enchanted_glint_"
                                             + (entity ? "entity" : "item")
                                             + ".png"));
