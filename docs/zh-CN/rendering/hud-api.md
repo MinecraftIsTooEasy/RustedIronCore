@@ -1,5 +1,7 @@
 # HUD API
 
+[English](../../en/rendering/hud-api.md) | [中文文档目录](../README.md)
+
 以 Minecraft 1.21.1 的 `Gui`、`ChatListener`、`ServerBossEvent`、`BossHealthOverlay`、`PlayerTabOverlay` 和 `ToastComponent` 为依据。RIC 提供显示与同步，模组负责触发条件、自己的翻译和自定义 Toast 注册。所有新增类型均为顶层类型。
 
 ## 通用注册与文本

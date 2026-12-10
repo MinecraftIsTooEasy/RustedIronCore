@@ -1,5 +1,7 @@
 # JSON 模型 API 接入
 
+[English](../../en/rendering/json-models.md) | [中文文档目录](../README.md)
+
 用于 MITE 方块、物品的标准 Minecraft JSON 模型。Blockbench `.bbmodel` 和 Animated Java 另见 [模型运行时文档](blockbench-models.md)。
 
 ## 注册和路径

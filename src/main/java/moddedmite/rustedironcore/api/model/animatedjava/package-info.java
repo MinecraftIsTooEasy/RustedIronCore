@@ -10,6 +10,6 @@
  * <p>Advance each instance once per game tick in seconds. Save before detaching an unloaded host;
  * close a permanently removed host to remove its owned node entities. Loading a blueprint does
  * not install the editor plugin, generate a datapack or add arbitrary modern Minecraft commands.
- * See {@code docs/blockbench-models.md} for the supported integration contract.
+ * See {@code docs/en/rendering/blockbench-models.md} for the supported integration contract.
  */
 package moddedmite.rustedironcore.api.model.animatedjava;

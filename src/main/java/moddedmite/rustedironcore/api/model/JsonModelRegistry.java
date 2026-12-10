@@ -12,7 +12,7 @@ import java.util.Collection;
  * bindings. Model IDs are relative to {@code models/}, blockstate IDs to {@code blockstates/};
  * prefer explicit paths such as {@code example:block/device} without a file extension.
  * Metadata overloads bind one legacy subtype; the owning block/item's ordinary binding remains
- * available for other subtypes. See {@code docs/json-models.md} for resource layout and examples.
+ * available for other subtypes. See {@code docs/en/rendering/json-models.md} for resource layout and examples.
  */
 public interface JsonModelRegistry {
 

@@ -1,5 +1,7 @@
 # 窗口类型与药水注册
 
+[English](../../en/gameplay/windows-and-potions.md) | [中文文档目录](../README.md)
+
 窗口公共 API 位于 `moddedmite.rustedironcore.api.gui`；界面工厂位于 `moddedmite.rustedironcore.client.api.ClientWindowRegistry`；药水注册位于 `moddedmite.rustedironcore.api.potion.Potions`。
 
 公共注册在模组主初始化中执行一次；界面工厂只在客户端初始化中注册。开窗由服务端游戏线程调用，工厂由客户端处理开窗包时调用。公共注册类不导入 GUI 类。药水注册同样在公共初始化中执行，两端使用相同模组和注册配置。

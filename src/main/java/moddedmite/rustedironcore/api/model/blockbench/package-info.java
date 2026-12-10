@@ -11,6 +11,6 @@
  * {@link moddedmite.rustedironcore.api.model.blockbench.BlockbenchModels} and drawing through
  * {@link moddedmite.rustedironcore.api.model.blockbench.BlockbenchModelRenderer} are client-only.
  * Close host-owned playback/effects on removal and recreate resource-backed instances after a
- * resource reload. See {@code docs/blockbench-models.md} for registration and lifecycle examples.
+ * resource reload. See {@code docs/en/rendering/blockbench-models.md} for registration and lifecycle examples.
  */
 package moddedmite.rustedironcore.api.model.blockbench;

@@ -1,5 +1,7 @@
 # Java 装备模型与身体挂件
 
+[English](../../en/rendering/equipment-models.md) | [中文文档目录](../README.md)
+
 这组客户端 API 将 Minecraft Java 1.21.1 的 `HumanoidArmorLayer`、`HumanoidModel.copyPropertiesTo`、`ModelPart.translateAndRotate` 和物品 `ItemTransform` 规则接入 MITE。`.bbmodel` 由 RIC 已有模型运行时加载；Java 原版并不直接读取该格式。本接口不解析基岩版 `minecraft:attachable`。
 
 ## 注册与生命周期
@@ -30,7 +32,7 @@ RIC 不检测上述模组，不反射调用它们的接口，也不向它们的�
 
 `HumanoidPose` 是不持有实体的不可变快照，七个矩阵以原生模型像素为单位，X 向右、Y 向下，包含全部父级与幼年变换。手动宿主可使用 `BlockbenchHumanoidModel.pose(animation, finalPose, slot)` 接入，不能再次追加相同的父级或动画变换。
 
-`HumanoidPose.fromModel(model)` 读取当前原生字段，`HumanoidPose.partMatrix(model, part)` 可单独读取一个关节，返回 `api.math.Matrix4`；两者不加载模型文件、不调用 GL。快照的 `parts()` 是 `Map<HumanoidPart, Matrix4>`。矩阵、向量与四元数统一使用 [通用数学类型](math.md)，原生姿态计算位于通用姿态层；Blockbench 适配器消费该结果并负责自身坐标转换。绘制时临时应用的外部矩阵应使用上文的实时采集接口。
+`HumanoidPose.fromModel(model)` 读取当前原生字段，`HumanoidPose.partMatrix(model, part)` 可单独读取一个关节，返回 `api.math.Matrix4`；两者不加载模型文件、不调用 GL。快照的 `parts()` 是 `Map<HumanoidPart, Matrix4>`。矩阵、向量与四元数统一使用 [通用数学类型](../core/math.md)，原生姿态计算位于通用姿态层；Blockbench 适配器消费该结果并负责自身坐标转换。绘制时临时应用的外部矩阵应使用上文的实时采集接口。
 
 外观适配器在客户端初始化中用 `EquipmentModels.registerRenderExtension(id, extension)` 注册一次，重复 ID 报错。它只装饰同一次姿态采样的绘制：修改纹理、材质、亮度或颜色后调用 `next.draw`；附加覆盖层可再次调用，纹理选择器的 `isVisible(texture)` 控制当前层包含哪些面。扩展按注册顺序嵌套，所改 GL/第三方上下文必须在异常时也恢复，不能保存实体、推进动画或修改装备槽。以下是一个仅处理材质和颜色的完整接口示例；第三方类留在对应模组中：
 

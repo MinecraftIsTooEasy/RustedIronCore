@@ -1,5 +1,7 @@
 # 通用数学类型
 
+[English](../../en/core/math.md) | [中文文档目录](../README.md)
+
 `moddedmite.rustedironcore.api.math` 提供不可变、双精度的 `Vector3`、`Quaternion` 和 `Matrix4`。它们供人体姿态、模型运行时和其他调用方共同使用，不依赖 Minecraft、Blockbench、资源加载或 OpenGL。客户端与服务端均可直接调用，无需注册或初始化；值可跨线程共享。运算返回结果，不修改输入。
 
 ## 约定

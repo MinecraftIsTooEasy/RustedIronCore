@@ -1,12 +1,14 @@
 # Blockbench / Animated Java 模型 API
 
+[English](../../en/rendering/blockbench-models.md) | [中文文档目录](../README.md)
+
 标准 Minecraft 方块、物品 JSON 使用 `JsonBlockModelManager`；`.bbmodel` 和 Animated Java Blueprint 使用独立模型运行时，共用资源重载、材质与现代显示变换能力。
 
 标准 JSON 的资源路径与注册示例见 [JSON 模型接入](json-models.md)。
 
 护甲、武器、背包和身体挂件使用 [Java 装备模型与身体挂件](equipment-models.md)；宿主姿态与装备槽由该接口接入，不依靠模型名称自动推断物品用途。
 
-向量、四元数与矩阵使用独立的 [通用数学类型](math.md)（`api.math.Vector3`、`Quaternion`、`Matrix4`）；它们不负责格式解析或坐标转换，Blockbench 运行时在自身边界处理这些规则。
+向量、四元数与矩阵使用独立的 [通用数学类型](../core/math.md)（`api.math.Vector3`、`Quaternion`、`Matrix4`）；它们不负责格式解析或坐标转换，Blockbench 运行时在自身边界处理这些规则。
 
 ## 调用约定
 
