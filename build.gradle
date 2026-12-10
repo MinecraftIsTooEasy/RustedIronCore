@@ -207,6 +207,8 @@ jar {
 
     from {
         configurations.brigadierBundle.collect { zipTree(it) }
+    }
+    from {
         configurations.modelRuntimeBundle.collect { zipTree(it) }
     }
     exclude "META-INF/MANIFEST.MF", "META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA"
