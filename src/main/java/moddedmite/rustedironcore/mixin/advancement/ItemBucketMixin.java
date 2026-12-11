@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import moddedmite.rustedironcore.api.advancement.CriteriaTriggers;
+import moddedmite.rustedironcore.api.fluid.Fluids;
 import net.minecraft.EntityPlayer;
 import net.minecraft.ItemBucket;
 import net.minecraft.ItemStack;
@@ -25,7 +26,7 @@ public class ItemBucketMixin {
         RaycastCollision hit = player.getSelectedObject(partialTick, true);
         if (hit == null || !hit.isBlock()) return;
         Material material = hit.getBlockHitMaterial().isLiquid() ? hit.getBlockHitMaterial() : hit.getNeighborOfBlockHitMaterial();
-        if (material != null && material.isLiquid()) contents.set(material);
+        if (material != null && material.isLiquid() && Fluids.find(material) == null) contents.set(material);
     }
 
     @Inject(method = "onItemRightClick", at = @At("RETURN"))

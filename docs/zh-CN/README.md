@@ -29,6 +29,7 @@ RIC 加载 ID 为 `rusted_iron_core`，内置资源位于 `assets/ric/`，Java �
 | 主题 | 中文 | English |
 | --- | --- | --- |
 | 原生成就与 JSON 进度 | [阅读](gameplay/advancements.md) | [Read](../en/gameplay/advancements.md) |
+| 自定义流体与桶 | [阅读](gameplay/fluids.md) | [英文](../en/gameplay/fluids.md) |
 | 窗口类型与药水注册 | [阅读](gameplay/windows-and-potions.md) | [Read](../en/gameplay/windows-and-potions.md) |
 | 能力查询与 RE 能量（WIP） | [阅读](gameplay/lookup-and-energy.md) | [Read](../en/gameplay/lookup-and-energy.md) |
 | 多方块模板与追踪 | [阅读](gameplay/multiblocks.md) | [Read](../en/gameplay/multiblocks.md) |

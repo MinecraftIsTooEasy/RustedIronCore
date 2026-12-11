@@ -29,6 +29,7 @@ RIC's loader ID is `rusted_iron_core`. Its built-in resources live under `assets
 | Topic | English | Simplified Chinese |
 | --- | --- | --- |
 | Achievements and JSON advancements | [Read](gameplay/advancements.md) | [Chinese](../zh-CN/gameplay/advancements.md) |
+| Custom liquids and buckets | [Read](gameplay/fluids.md) | [Chinese](../zh-CN/gameplay/fluids.md) |
 | Window types and potion registration | [Read](gameplay/windows-and-potions.md) | [Chinese](../zh-CN/gameplay/windows-and-potions.md) |
 | Capability lookup and RustedEnergy (RE: WIP) | [Read](gameplay/lookup-and-energy.md) | [Chinese](../zh-CN/gameplay/lookup-and-energy.md) |
 | Multiblock patterns and tracking | [Read](gameplay/multiblocks.md) | [Chinese](../zh-CN/gameplay/multiblocks.md) |
