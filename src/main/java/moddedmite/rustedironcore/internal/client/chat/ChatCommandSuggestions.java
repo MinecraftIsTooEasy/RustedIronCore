@@ -69,7 +69,11 @@ public final class ChatCommandSuggestions {
         this.requestedInput = text;
         this.requestedCursor = cursor;
         this.pendingCompletionInput = null;
-        this.retainMatchingSuggestions(text);
+        // Vanilla recreates the candidate list after a manual edit or cursor move.
+        this.suggestions = List.of();
+        this.popupVisible = false;
+        this.offset = 0;
+        this.current = 0;
         this.requestId = NEXT_REQUEST_ID.incrementAndGet();
         this.allowSuggestions = !text.equals(this.initialInput);
         this.tabRequested = false;
@@ -79,15 +83,11 @@ public final class ChatCommandSuggestions {
             Network.sendToServer(new C2SRequestChatSuggestions(this.requestId, text, cursor));
         } else {
             this.requestPending = false;
-            this.suggestions = List.of();
             this.syntax = List.of();
             this.syntaxReady = false;
             this.usage = List.of();
             this.usageStart = 0;
             this.errorMessage = null;
-            this.popupVisible = false;
-            this.offset = 0;
-            this.current = 0;
         }
     }
 
@@ -112,19 +112,9 @@ public final class ChatCommandSuggestions {
         }
 
         boolean popupWasVisible = this.isVisible();
-        String previouslySelected = this.suggestions.isEmpty()
-                ? null : this.apply(this.suggestions.get(this.current));
         this.originalContents = input;
         this.suggestions = this.sortSuggestions(result.suggestions());
         this.current = 0;
-        if (previouslySelected != null) {
-            for (int index = 0; index < this.suggestions.size(); index++) {
-                if (this.apply(this.suggestions.get(index)).equals(previouslySelected)) {
-                    this.current = index;
-                    break;
-                }
-            }
-        }
         this.offset = 0;
         if (!popupWasVisible) {
             this.lastMouseX = Integer.MIN_VALUE;
@@ -195,6 +185,10 @@ public final class ChatCommandSuggestions {
         this.tabRequested = true;
         if (!this.suggestions.isEmpty()) {
             this.popupVisible = true;
+            this.current = 0;
+            this.offset = 0;
+            this.lastMouseX = Integer.MIN_VALUE;
+            this.lastMouseY = Integer.MIN_VALUE;
             this.updateBounds();
         } else {
             this.refresh();
@@ -311,28 +305,6 @@ public final class ChatCommandSuggestions {
         matching.addAll(namespaced);
         matching.addAll(other);
         return List.copyOf(matching);
-    }
-
-    private void retainMatchingSuggestions(String input) {
-        if (this.suggestions.isEmpty()) return;
-
-        CommandSuggestionEntry selected = this.suggestions.get(this.current);
-        List<CommandSuggestionEntry> matching = new ArrayList<>(this.suggestions.size());
-        for (CommandSuggestionEntry suggestion : this.suggestions) {
-            String completed = this.apply(suggestion);
-            if (completed.startsWith(input) && !completed.equals(input)) matching.add(suggestion);
-        }
-        this.suggestions = List.copyOf(matching);
-        if (matching.isEmpty()) {
-            this.popupVisible = false;
-            this.current = 0;
-            this.offset = 0;
-            return;
-        }
-
-        this.current = Math.max(0, this.suggestions.indexOf(selected));
-        this.offset = Math.min(this.offset, Math.max(this.suggestions.size() - SUGGESTION_LINE_LIMIT, 0));
-        this.updateBounds();
     }
 
     private static int lastWordStart(String text) {
